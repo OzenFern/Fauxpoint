@@ -1,5 +1,5 @@
 import openapi, { fromTypes } from "@elysia/openapi";
-import app from "./app.ts";
+import app from "@/app.ts";
 
 app
   .use(

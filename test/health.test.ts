@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { treaty } from "@elysia/eden";
 import type { EdenFetchError } from "@elysia/eden";
-import app, { type App } from "../src/app";
-import { db } from "../src/libs/db";
-import { NotReadyError } from "../src/routes/health/errors.ts";
-import { checkReadiness } from "../src/routes/health/service.ts";
-import type { ReadyResponse } from "../src/routes/health/model.ts";
+import app, { type App } from "@/app";
+import { db } from "@db/index.ts";
+import { NotReadyError } from "@/routes/health/errors.ts";
+import { checkReadiness } from "@/routes/health/service.ts";
+import type { ReadyResponse } from "@/routes/health/model.ts";
 
 const api = treaty<App>(app);
 

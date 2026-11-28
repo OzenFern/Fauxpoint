@@ -50,3 +50,6 @@ package-lock.json
 
 # Zed
 .zed
+
+# build output
+/dist

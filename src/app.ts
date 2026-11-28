@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import health from "./routes/health";
+import health from "@/routes/health";
 
 const app = new Elysia().use(health);
 
