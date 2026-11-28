@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { sql } from "drizzle-orm";
-import { db } from "../src/libs/db";
+import { db } from "@db/index.ts";
 
 describe("database connection", () => {
   let result: Record<"version" | "c_user" | "c_db", string>;

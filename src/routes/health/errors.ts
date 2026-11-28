@@ -1,4 +1,4 @@
-import type { ReadyResponse } from "./model.ts";
+import type { ReadyResponse } from "@/routes/health/model.ts";
 
 export class NotReadyError extends Error {
   readonly status = 503;

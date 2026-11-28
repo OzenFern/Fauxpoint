@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import app from "../src/app";
+import app from "@/app.ts";
 
 describe("app", () => {
   it("registers the health routes", () => {

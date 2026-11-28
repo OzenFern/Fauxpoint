@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
-import { NotReadyError } from "./errors.ts";
-import { checkReadiness, getLive } from "./service.ts";
+import { NotReadyError } from "@/routes/health/errors.ts";
+import { checkReadiness, getLive } from "@/routes/health/service.ts";
 
 const health = new Elysia({ prefix: "/health" })
   .onError(({ error, set }) => {

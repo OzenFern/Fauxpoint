@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { db } from "../../libs/db";
-import { NotReadyError } from "./errors.ts";
-import type { LiveResponse, ReadyResponse } from "./model.ts";
+import { db } from "@db/index.ts";
+import { NotReadyError } from "@/routes/health/errors.ts";
+import type { LiveResponse, ReadyResponse } from "@/routes/health/model.ts";
 
 const timestamp = (): string => new Date().toISOString();
 
