@@ -7,7 +7,7 @@ app
       references: fromTypes(),
     }),
   )
-  .listen(3000);
+  .listen(process.env.PORT ?? 3000);
 
 const appUrl = `${app.server?.protocol}://${app.server?.hostname}:${app.server?.port}`;
 
