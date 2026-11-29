@@ -16,12 +16,16 @@ The target is **v1.0.0 (MVP)**: an API-first backend. There is **no frontend** i
 
 ## Current state
 
-The repo is at the scaffold stage — most of the stack below is **planned, not yet implemented**:
+The repo is past the initial scaffold. Implemented so far:
 
-- `src/app.ts` — Elysia app composition; currently only `GET /` and `GET /health`. Exports `default app` and `type App`.
+- `src/app.ts` — Elysia app composition; mounts the health feature. Exports `default app` and `type App`.
 - `src/index.ts` — server entry point: mounts `@elysia/openapi` and calls `.listen(3000)`.
-- `test/app.test.ts` — one health-check test using `@elysia/eden` treaty.
-- Not yet present: `env.ts`, database client, auth, routes, plugins, `bunfig.toml`, Drizzle/Bun-Postgres/Better Auth dependencies.
+- `src/libs/db/index.ts` — Drizzle client over Bun's `SQL` (Postgres), configured via `POSTGRES_URL`.
+- `src/routes/health/` — `GET /health/live` and `GET /health/ready` (readiness checks the DB; returns 503 when down).
+- `test/` — app route registration/404, health live/ready including failure paths, and DB connectivity.
+- `compose.yaml` — local Postgres 19 container; `.env.example` documents the `POSTGRES_*` variables.
+- Path aliases in `tsconfig.json`: `@/*` → `src/*`, `@db/*` → `src/libs/db/*`. Use them for local imports.
+- Not yet present: auth, plugins, `bunfig.toml`, application schemas and migrations (`src/libs/db/schema/` is empty; `drizzle-kit` scripts are wired up), Better Auth dependencies.
 
 When you add infrastructure, follow the structure below rather than inventing new locations.
 
@@ -36,11 +40,11 @@ When you add infrastructure, follow the structure below rather than inventing ne
 | Client types     | Eden Treaty (`@elysia/eden`)                | adopted |
 | Lint / format    | Oxlint and Oxfmt (via `bun fmt`)            | adopted |
 | Testing          | Bun Test                                    | adopted |
-| Database         | PostgreSQL                                  | planned |
-| ORM / migrations | Drizzle ORM                                 | planned |
+| Database         | PostgreSQL                                  | adopted |
+| ORM / migrations | Drizzle ORM                                 | partial |
 | Authentication   | Better Auth (email/password, session-based) | planned |
 | Validation       | Elysia TypeBox (`t`) via Standard Schema    | planned |
-| Containers       | Docker / Docker Compose                     | planned |
+| Containers       | Docker / Docker Compose                     | adopted |
 
 **Do not introduce** ArkType, Zod, Prisma, Express, Redis, Prettier, ESLint, Vitest, or any other framework or tool without explicit approval. Adding a new dependency requires asking first.
 
@@ -52,7 +56,6 @@ Feature-based Elysia architecture (target layout — create folders as features 
 src/
   index.ts        # server entry point: mounts plugins (e.g. OpenAPI) and calls .listen()
   app.ts          # Elysia app composition (exports default app and `type App`)
-  env.ts          # validated environment configuration
   libs/
     auth/         # Better Auth config + generated auth schema
     db/           # Drizzle client + application schemas
@@ -68,6 +71,7 @@ test/             # unit and integration tests (*.test.ts)
 Rules:
 
 - `app.ts` must **never** call `.listen()`. Only `index.ts` starts the server, so tests can import the app without opening a port. Request-scoped plugins like OpenAPI may be mounted in `index.ts`.
+- Use the `@/` and `@db/` path aliases for local imports instead of deep relative paths (e.g. `@/routes/health/service.ts`, `@db/index.ts`).
 - Keep pure utilities inside the feature that owns them. Move them to a shared location only when a second feature genuinely needs them.
 - Do **not** add repository, factory, or dependency-injection layers without a concrete requirement.
 - Better Auth owns the auth tables (users, sessions, accounts, verifications). Fauxpoint owns its application tables. Do not hand-edit generated auth schema; regenerate it.
@@ -81,7 +85,7 @@ Rules:
 - Errors go through the global error handler and return a consistent JSON shape. Do not return ad-hoc error formats.
 - Use `import type` for type-only imports (`verbatimModuleSyntax` is on). Use ESM only; import local files with the `.ts` extension (see `src/index.ts`).
 - Prefer small, focused functions and explicit return types on exported functions.
-- Never commit secrets. All configuration goes through `src/env.ts`; do not read `process.env` / `Bun.env` anywhere else.
+- Never commit secrets or `.env` files. Configuration is read from environment variables (`process.env` / `Bun.env`); document new variables in `.env.example`.
 
 ## Commands
 
@@ -91,6 +95,10 @@ bun run dev                     # dev server with --watch on port 3000
 bun test                        # run the test suite
 bun run verify                  # bun fmt --check && oxlint --type-aware && bun check (must pass before a PR)
 bun run build && bun run start  # production build/run via dist/
+bun run db:generate             # generate Drizzle migrations
+bun run db:migrate              # apply migrations
+bun run db:push                 # push schema without migrations
+bun run db:studio               # open Drizzle Studio
 ```
 
 Notes:
@@ -104,7 +112,7 @@ Notes:
 - Use `bun:test`. Test files live in `test/` and are named `*.test.ts`.
 - Test HTTP behavior in-process: `await app.handle(new Request("http://localhost/..."))` or via Eden treaty (`treaty<App>(app)`). Import the app from `src/app`, not from the server entry.
 - Cover, at minimum: the path matcher (unit), authentication and ownership, mock CRUD, runtime matching/precedence/CORS/delay, request logging, and limits.
-- Tests that touch the database must use an isolated test database and clean up after themselves. Never run tests against a real or production database.
+- Tests that touch the database must use an isolated test database and clean up after themselves. Never run tests against a real or production database. Locally, start Postgres with `docker compose up -d` and set `POSTGRES_*` vars from `.env.example` — `test/db.test.ts` and the `/health/ready` tests require a live database.
 - New behavior needs tests. A bug fix needs a regression test.
 
 ## Domain rules (v1.0 goals)
