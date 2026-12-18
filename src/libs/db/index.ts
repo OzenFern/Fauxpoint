@@ -14,3 +14,7 @@ const client = new SQL({
 });
 
 export const db = drizzle({ client });
+
+export async function closeDatabase(): Promise<void> {
+  await client.close({ timeout: 5 });
+}
