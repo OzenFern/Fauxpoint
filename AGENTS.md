@@ -1,199 +1,224 @@
 # AGENTS.md
 
-Guidance for AI coding agents working on **Fauxpoint**. Read this before making changes.
+Instructions for contributors and coding agents working on Fauxpoint.
 
-## Project
+## Project overview
 
-Fauxpoint is a developer-focused HTTP mock API platform. Developers create mock endpoints through an authenticated management API, and anyone can call them through workspace-specific public URLs:
+Fauxpoint is an API-first HTTP mocking platform. Users authenticate, create API keys, organize mock endpoints into workspaces, and expose configured HTTP responses through runtime URLs.
 
-```
-GET https://api.fauxpoint.dev/m/my-workspace/users/123
-```
+The MVP is a backend-only application. Prioritize a reliable management API, workspace isolation, a predictable mock-matching engine, and safe runtime access. Do not introduce dashboard, CLI, team collaboration, or advanced mocking features unless the project owner explicitly changes the scope.
 
-The endpoint returns whatever response its owner configured (status, JSON body, headers, artificial delay).
+Read `ROADMAP.md` before starting substantial work. It is the implementation plan and records the current milestone status.
 
-The target is **v1.0.0 (MVP)**: an API-first backend. There is **no frontend** in scope.
+## Current stack
 
-## Current state
+- Runtime: Bun.
+- HTTP framework: Elysia v2 (release candidate).
+- Database: PostgreSQL, run locally with Docker Compose.
+- ORM: Drizzle, using the Bun SQL adapter (release candidate).
+- Authentication: Better Auth.
+- Validation: Elysia TypeBox schemas.
+- Tests: Bun test runner.
+- API documentation: the repository's existing Elysia OpenAPI setup.
 
-The repo is past the initial scaffold. Implemented so far:
+Use the versions already pinned in the repository. Do not upgrade release-candidate dependencies or replace libraries without discussing the trade-off first.
 
-- `src/app.ts` — Elysia app composition; mounts the health feature. Exports `default app` and `type App`.
-- `src/index.ts` — server entry point: mounts `@elysia/openapi` and calls `.listen(3000)`.
-- `src/libs/db/index.ts` — Drizzle client over Bun's `SQL` (Postgres), configured via `POSTGRES_URL`.
-- `src/routes/health/` — `GET /health/live` and `GET /health/ready` (readiness checks the DB; returns 503 when down).
-- `test/` — app route registration/404, health live/ready including failure paths, and DB connectivity.
-- `compose.yaml` — local Postgres 19 container; `.env.example` documents the `POSTGRES_*` variables.
-- Path aliases in `tsconfig.json`: `@/*` → `src/*`, `@db/*` → `src/libs/db/*`. Use them for local imports.
-- Not yet present: auth, plugins, `bunfig.toml`, application schemas and migrations (`src/libs/db/schema/` is empty; `drizzle-kit` scripts are wired up), Better Auth dependencies.
+## Repository conventions
 
-When you add infrastructure, follow the structure below rather than inventing new locations.
+- Follow the existing project structure before creating new top-level folders.
+- Organize application code by feature under `src/routes/`.
+- A feature may contain:
+  - `index.ts` for Elysia routes and HTTP concerns.
+  - `service.ts` for business rules and data access.
+  - `model.ts` for request/response schemas and derived types.
+  - Additional focused files when a feature genuinely needs them.
+- Keep route handlers thin. Validate and extract HTTP input in the route, then pass only the values a service needs.
+- Keep services independent of Elysia request context wherever practical.
+- Put shared Elysia lifecycle behavior and request-aware functionality in `src/plugins/`.
+- Put shared non-HTTP helpers and clients in `src/libs/`.
+- Keep feature-specific queries and helpers inside the feature that owns them.
+- Use named exports and explicit function inputs.
+- Prefer small, readable functions over generic abstractions.
+- Do not add a repository layer merely to wrap Drizzle calls.
+- Do not create files or layers that add no meaningful separation.
 
-## Tech stack
+Follow the Elysia feature-based pattern: controller (`index.ts`) handles HTTP, service handles business operations, and model describes API inputs and outputs. Database schemas describe persistence; API models describe the public contract. Do not expose database rows directly when they contain internal or sensitive fields.
 
-| Concern          | Choice                                      | Status  |
-| ---------------- | ------------------------------------------- | ------- |
-| Runtime          | Bun                                         | adopted |
-| Language         | TypeScript (strict, `verbatimModuleSyntax`) | adopted |
-| HTTP framework   | Elysia                                      | adopted |
-| API docs         | Elysia OpenAPI (`@elysia/openapi`)          | adopted |
-| Client types     | Eden Treaty (`@elysia/eden`)                | adopted |
-| Lint / format    | Oxlint and Oxfmt (via `bun fmt`)            | adopted |
-| Testing          | Bun Test                                    | adopted |
-| Database         | PostgreSQL                                  | adopted |
-| ORM / migrations | Drizzle ORM                                 | partial |
-| Authentication   | Better Auth (email/password, session-based) | planned |
-| Validation       | Elysia TypeBox (`t`) via Standard Schema    | planned |
-| Containers       | Docker / Docker Compose                     | adopted |
+## Setup and common commands
 
-**Do not introduce** ArkType, Zod, Prisma, Express, Redis, Prettier, ESLint, Vitest, or any other framework or tool without explicit approval. Adding a new dependency requires asking first.
+Use Bun for package scripts and runtime commands.
 
-## Project structure
-
-Feature-based Elysia architecture (target layout — create folders as features land):
-
-```
-src/
-  index.ts        # server entry point: mounts plugins (e.g. OpenAPI) and calls .listen()
-  app.ts          # Elysia app composition (exports default app and `type App`)
-  libs/
-    auth/         # Better Auth config + generated auth schema
-    db/           # Drizzle client + application schemas
-  plugins/        # reusable Elysia plugins (auth, errors, etc.)
-  routes/
-    <feature>/
-      index.ts    # HTTP routes and controller logic
-      service.ts  # business logic and database access
-      model.ts    # TypeBox request/response schemas + inferred types
-test/             # unit and integration tests (*.test.ts)
+```sh
+bun install
+docker compose up -d
+bun run dev
 ```
 
-Rules:
+The exact development script is defined by `package.json`; inspect it rather than guessing if it differs.
 
-- `app.ts` must **never** call `.listen()`. Only `index.ts` starts the server, so tests can import the app without opening a port. Request-scoped plugins like OpenAPI may be mounted in `index.ts`.
-- Use the `@/` and `@db/` path aliases for local imports instead of deep relative paths (e.g. `@/routes/health/service.ts`, `@db/index.ts`).
-- Keep pure utilities inside the feature that owns them. Move them to a shared location only when a second feature genuinely needs them.
-- Do **not** add repository, factory, or dependency-injection layers without a concrete requirement.
-- Better Auth owns the auth tables (users, sessions, accounts, verifications). Fauxpoint owns its application tables. Do not hand-edit generated auth schema; regenerate it.
+Common project checks:
 
-## Code conventions
-
-- Compose Elysia with **method chaining** (`new Elysia().get(...).post(...)`) so types flow to `typeof app` and Eden. Do not split routes into separate `app.get(...)` statements.
-- Validate every request body, query, params, and response with TypeBox schemas defined in the feature's `model.ts`. Derive TS types from the schemas (`typeof Model.static`) instead of duplicating them.
-- Controllers (`index.ts`) stay thin: parse, call the service, shape the response. Services hold business logic and Drizzle queries and should not depend on Elysia's request context.
-- Give reusable plugins a `name` so Elysia deduplicates them.
-- Errors go through the global error handler and return a consistent JSON shape. Do not return ad-hoc error formats.
-- Use `import type` for type-only imports (`verbatimModuleSyntax` is on). Use ESM only; import local files with the `.ts` extension (see `src/index.ts`).
-- Prefer small, focused functions and explicit return types on exported functions.
-- Never commit secrets or `.env` files. Configuration is read from environment variables (`process.env` / `Bun.env`); document new variables in `.env.example`.
-
-## Commands
-
-```bash
-bun install --frozen-lockfile   # install deps (CI uses the frozen lockfile)
-bun run dev                     # dev server with --watch on port 3000
-bun test                        # run the test suite
-bun run verify                  # bun fmt --check && oxlint --type-aware && bun check (must pass before a PR)
-bun run build && bun run start  # production build/run via dist/
-bun run db:generate             # generate Drizzle migrations
-bun run db:migrate              # apply migrations
-bun run db:push                 # push schema without migrations
-bun run db:studio               # open Drizzle Studio
+```sh
+bun test
+bun run verify
+bun fmt
 ```
 
-Notes:
+- `bun test` runs the test suite.
+- `bun run verify` runs the repository's full verification (format check, oxlint, and typecheck). Inspect `package.json` to confirm its exact contents.
+- `bun fmt` formats the repository according to its configured formatter.
+- Run the relevant Drizzle migration commands from the existing package scripts. Do not invent or substitute migration commands; inspect `package.json` and the Drizzle configuration first.
 
-- A `.githooks/pre-commit` hook (enabled via the `prepare` script) runs `bun fmt --staged`, `bun oxlint --type-aware`, and `bun check`.
-- If `package.json` defines a script named `fmt` or `lint`, Bun runs that script instead of its built-in `bun fmt` / `bun lint`. Keep script names and their contents in sync with the tooling above (Oxlint / Oxfmt).
-- Database migrations are generated and applied with Drizzle. Never edit an already-applied migration; add a new one.
+When a task changes database behavior, ensure the local PostgreSQL service is running and apply the appropriate migration before relying on integration-test results.
 
-## Testing
+## Implementation workflow
 
-- Use `bun:test`. Test files live in `test/` and are named `*.test.ts`.
-- Test HTTP behavior in-process: `await app.handle(new Request("http://localhost/..."))` or via Eden treaty (`treaty<App>(app)`). Import the app from `src/app`, not from the server entry.
-- Cover, at minimum: the path matcher (unit), authentication and ownership, mock CRUD, runtime matching/precedence/CORS/delay, request logging, and limits.
-- Tests that touch the database must use an isolated test database and clean up after themselves. Never run tests against a real or production database. Locally, start Postgres with `docker compose up -d` and set `POSTGRES_*` vars from `.env.example` — `test/db.test.ts` and the `/health/ready` tests require a live database.
-- New behavior needs tests. A bug fix needs a regression test.
+For each feature, work in small vertical slices:
 
-## Domain rules (v1.0 goals)
+1. Inspect the existing implementation, schemas, package scripts, tests, and relevant documentation.
+2. Confirm the feature's expected behavior and API contract before coding.
+3. Identify database changes and constraints.
+4. Add or update request and response validation schemas.
+5. Implement business logic in the feature service.
+6. Add thin Elysia route handlers.
+7. Add unit tests for isolated business logic and integration tests through the application.
+8. Run focused tests, then the full test suite and project checks.
+9. Update `ROADMAP.md` and relevant API documentation.
+10. Summarize changed files, tests run, migration impact, and any remaining work.
 
-**Workspaces**
+Do not implement an entire milestone in one unreviewable change. Finish, test, and commit one coherent slice at a time.
 
-- One personal workspace per user, identified by a unique slug.
-- Every management query is scoped to the authenticated user's workspace. Enforce ownership on every read and write.
+## API design conventions
 
-**Mocks**
+- Keep Better Auth's default authentication routes unless the project owner explicitly requests a change.
+- Keep Fauxpoint's own management endpoints under `/api/v1`.
+- Use plural resource names.
+- Nest resources when the child belongs to a parent, for example:
+  - `/api/v1/workspaces/:workspaceId/mocks`
+  - `/api/v1/workspaces/:workspaceId/logs`
+- Use HTTP methods consistently:
+  - `POST` to create.
+  - `GET` to retrieve.
+  - `PATCH` to partially update.
+  - `DELETE` to delete or revoke.
+- Use stable, documented error codes and appropriate HTTP status codes.
+- Validate all external input at the HTTP boundary with TypeBox.
+- Define response schemas for public endpoints where they improve contract safety.
+- Do not return internal database fields, password hashes, API-key hashes, runtime-key hashes, or full API-key secrets.
+- Keep management API authentication separate from runtime mock authentication.
 
-- Support GET, POST, PUT, PATCH, DELETE and other standard methods.
-- Configurable status, JSON body, headers, content type, and artificial delay.
-- Method + path must be unique within a workspace. Return a clear conflict error on duplicates.
-- Disabled mocks must never execute at runtime.
-- List endpoints use **cursor-based pagination**.
+### Authentication and API keys
 
-**Runtime engine** (public, mounted under `/m/:workspace/*`)
+- Better Auth owns user registration, login, sessions, password recovery, and username authentication.
+- Use Better Auth's Username plugin for username support.
+- Normalize email addresses consistently and retain a database-level case-insensitive uniqueness guarantee.
+- Better Auth's API Key plugin owns API-key creation, verification, storage, expiration, and configured per-key rate limiting.
+- Better Auth's built-in rate limiting protects the `/api/auth/*` endpoints. There is no separate HTTP rate-limit package; introduce one only if a concrete need is demonstrated.
+- Do not create a second API-key table or custom key hashing/verification flow.
+- The current API-key configuration uses the `fp_live_` prefix, a 90-day expiry, a 30-requests-per-minute per-key limit, and `enableSessionForAPIKeys`. Treat the actual configuration in `src/libs/auth.ts` as authoritative.
+- Users manage their API keys through their authenticated Better Auth session. Fauxpoint's `/api/v1/api-keys` routes are a clean application-facing management interface over the plugin; they must not duplicate its storage or security implementation.
+- Return the complete API-key secret only at creation time, if supported by the plugin's configured flow. Never return it from list, detail, or update operations.
+- Verify the exact Better Auth plugin API and endpoint behavior against the installed version before implementing wrappers. Do not guess method names or request payloads.
 
-- Match by workspace, HTTP method, and path.
-- Support static segments and `:param` segments. **Static routes win over parameterized routes.**
-- Path params are for matching only. **No response templating in v1.0.**
-- Artificial delay must be non-blocking (`await` a timer; never busy-wait).
-- Handle CORS and `OPTIONS` preflight.
-- Unmatched requests return a helpful JSON 404.
+### Authorization and ownership
 
-**Request logs**
+- Management API requests are authenticated with a Better Auth API key.
+- Resolve the API key to its owning user and make that identity available to the request handler through a typed Elysia plugin or equivalent established project pattern.
+- Never accept a user ID from the request body as proof of identity.
+- Every workspace, mock, and log operation must enforce ownership through the authenticated user and parent-resource relationship.
+- Knowing or guessing a UUID is never authorization.
+- Query child resources through their parent workspace and verify ownership as part of the same operation.
+- Add tests that prove one user cannot read, modify, or delete another user's resources.
 
-- Record matched and unmatched requests: method, path, query, safe headers, truncated body, response status, duration, timestamp.
-- Never log `Authorization` headers, cookies, session tokens, or other secrets.
-- Logs are retrievable globally and per mock, paginated, with a retention policy.
+### Workspace and runtime access
 
-**Limits and safety**
+- A workspace belongs to one user in the MVP.
+- Workspace slugs are globally unique if they are used as runtime URL identifiers.
+- Workspace runtime access is configured at workspace level, not per mock.
+- `private` is the default access mode; `public` explicitly allows unauthenticated runtime requests.
+- Runtime credentials are separate from management API keys. Never accept a management API key as a runtime credential.
+- For private workspaces, generate runtime credentials securely, store only a suitable hash, and reveal the secret only when created or rotated.
+- Do not expose runtime credentials or their hashes in normal workspace responses.
+- The runtime API uses one route and applies the workspace's access policy in its authentication flow.
+- Keep route matching logic independent of Elysia and database access so it can be tested as pure logic.
+- For the MVP, mock responses are static JSON. Do not add arbitrary JavaScript execution, response templating, sequential scenarios, or proxy behavior.
 
-- Runtime rate limiting (in-process, no Redis).
-- Max response body size, max logged request body size, max artificial delay, max mocks per workspace.
-- Reject reserved response headers (e.g. hop-by-hop and security-sensitive headers).
+## Database and migrations
 
-## Roadmap
+- PostgreSQL is the source of truth.
+- Define application tables and relations with Drizzle.
+- Generate migrations using the repository's configured Drizzle workflow, then inspect the generated SQL before applying it.
+- Never silently edit an already-applied migration. Create a new migration for subsequent schema changes.
+- Keep database constraints aligned with product invariants:
+  - foreign keys for owned resources,
+  - unique constraints for identifiers,
+  - check constraints for finite state values,
+  - indexes for ownership and common lookup paths.
+- Use transactions when a business operation requires multiple writes to succeed or fail together.
+- Do not add Redis or another infrastructure dependency for the MVP without a demonstrated requirement.
+- Treat Better Auth's generated schema as plugin-owned. If it changes, use the supported Better Auth schema-generation workflow, inspect the diff, and keep the migration in sync.
+- Do not add foreign keys to Better Auth plugin tables unless compatibility with the plugin's lifecycle and supported schema is established.
 
-Six milestones under v1.0.0:
+## Validation, errors, and responses
 
-1. **M1** Foundation & Infrastructure
-2. **M2** Authentication & Workspaces
-3. **M3** Mock Management API
-4. **M4** Mock Runtime Engine
-5. **M5** Request Logs & Protection
-6. **M6** Testing, Documentation & Release
+- Use Elysia TypeBox schemas for request validation and public response contracts.
+- Derive TypeScript types from schemas where practical instead of maintaining duplicate interfaces.
+- Keep database validation and business invariants in services as well as validating request shape at the route boundary.
+- Return consistent error shapes with stable error codes.
+- Do not leak SQL errors, stack traces, secrets, or internal implementation details to clients.
+- Do not catch and suppress errors just to make a request appear successful.
 
-## GitHub workflow
+## Testing requirements
 
-- Issues need a clear title, description, implementation notes, an acceptance-criteria checklist, dependencies, labels, and a milestone. No due dates and no assignees unless asked.
-- Labels: `type:` (feature, bug, chore, test, documentation, security), `priority:` (high, medium, low), `area:` (infrastructure, auth, database, api, runtime, logging, security, testing, deployment).
-- Before creating issues, milestones, or labels, check for existing ones to avoid duplicates.
-- CI (`.github/workflows/ci.yml`) runs on PRs and pushes to `main` (markdown-only changes ignored): `bun install --frozen-lockfile`, `bun test`, `bun run verify`.
-- Keep commits focused and descriptive. Keep PRs scoped to one issue.
+- Add or update tests for every behavior change.
+- Place tests under `tests/` (not `test/`).
+- Use unit tests for pure functions and service-level business rules.
+- Use `app.handle()` for HTTP/integration tests where appropriate.
+- Cover success cases, invalid input, missing resources, authorization failures, and boundary conditions.
+- For ownership-sensitive features, include cross-user access tests.
+- For API keys, test creation, listing, update, revocation, invalid keys, and rate-limit behavior.
+- For runtime behavior, test exact and dynamic route matching, method matching, static-route precedence, access modes, disabled mocks, missing mocks, configured response status/headers/body, and delay behavior.
+- Tests must not depend on execution order. Clean up test-created records and avoid leaving orphaned data.
+- Do not weaken or delete a test merely to make the suite pass; fix the implementation or explain why the expectation is wrong.
 
-## Out of scope for v1.0
+Before considering a change complete, run:
 
-Do not implement or create MVP work for: response rotation/sequences, dynamic templates, conditional matching, failure-rate simulation, latency distributions, OpenAPI import/export, WebSocket/SSE live streams, multiple projects per workspace, team collaboration, a CLI, record/proxy mode, a frontend dashboard, custom domains, billing or plans. These are future-roadmap items. If a task seems to need one, stop and ask.
+```sh
+bun test
+bun run verify
+```
 
-## Agent boundaries
+Run `bun fmt` when formatting has changed or generated files have been updated.
 
-**Do**
+## Security requirements
 
-- Read the relevant feature folder and existing tests before editing.
-- Follow the structure and conventions above and match the surrounding code style.
-- Run `bun test` and `bun run verify` before declaring work done.
-- State assumptions and open questions in your final message.
+- Never commit `.env`, credentials, private keys, production data, or real API-key/runtime-key values.
+- Never print authentication secrets or authorization headers in logs or test output.
+- Do not store raw API keys or runtime credentials in application tables.
+- Redact sensitive headers and payload fields from request logs.
+- Apply request-body size limits and validate response headers to prevent unsafe behavior.
+- Do not allow user-controlled response headers to override hop-by-hop or security-sensitive server headers without an explicit, tested policy.
+- Avoid logging full request bodies by default.
+- Treat public runtime workspaces as intentionally public; do not accidentally make private workspaces public through defaults or partial updates.
+- Check ownership before returning resource data, including nested resources.
+- Avoid arbitrary code execution in mock definitions.
 
-**Ask first**
+## Scope and dependency discipline
 
-- Adding or upgrading dependencies.
-- Changing the architecture, folder structure, or database schema in a non-additive way.
-- Anything that touches authentication, session handling, or secrets handling.
-- Anything on the "out of scope" list.
+- Build the backend-only MVP described in `ROADMAP.md`.
+- Do not add a frontend, dashboard, CLI, team system, Redis, microservices, or unrelated abstractions unless explicitly requested.
+- Do not add a dependency when the existing stack can solve the problem cleanly.
+- Ask before changing core dependencies, replacing Better Auth functionality, or changing a settled architectural decision.
+- If a new requirement conflicts with this document or `ROADMAP.md`, explain the conflict and ask for a decision rather than silently changing the architecture.
 
-**Never**
+## Documentation and commits
 
-- Commit secrets, `.env` files, or real credentials.
-- Log sensitive request data (tokens, cookies, auth headers).
-- Disable lint rules, skip tests, or weaken validation or limits to make a change pass.
-- Run destructive database commands against anything other than a local or test database.
-- Rewrite git history on shared branches.
+- Update `ROADMAP.md` when a milestone's status or implementation plan changes.
+- Update API documentation when public routes or response contracts change.
+- Keep documentation aligned with the actual implementation; do not mark work complete based only on code existing.
+- Use concise conventional commit messages, for example:
+  - `feat(api-keys): add key management routes`
+  - `feat(workspaces): add workspace CRUD`
+  - `fix(runtime): enforce private workspace credentials`
+  - `test(mocks): cover route matching edge cases`
+- Before committing, inspect `git diff` and `git status`, run relevant tests and checks, and ensure no secrets or unrelated changes are included.
