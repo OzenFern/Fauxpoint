@@ -1,8 +1,82 @@
 import app from "@/app.ts";
+import { writeSync } from "node:fs";
+import { closeLogger, logger } from "./libs/logger";
+import { closeDatabase } from "@db/index.ts";
 
-app.listen(process.env.PORT ?? 3000);
+const port = Number(process.env.PORT ?? 3000);
+const hostname = process.env.HOSTNAME ?? "0.0.0.0";
 
-const appUrl = `${app.server?.protocol}://${app.server?.hostname}:${app.server?.port}`;
+app.listen({ port, hostname });
 
-console.log(`🦊 Elysia is running at ${appUrl}`);
-console.log(`Refer to documentation at ${appUrl}/openapi`);
+const boundHostname = app.server?.hostname ?? hostname;
+const displayHostname =
+  boundHostname === "0.0.0.0" || boundHostname === "::"
+    ? "localhost"
+    : boundHostname;
+const appUrl = `${app.server?.protocol}://${displayHostname}:${app.server?.port ?? port}`;
+
+logger.info(
+  { port: app.server?.port ?? port, hostname, pid: process.pid },
+  "Fauxpoint server started",
+);
+logger.info(`Listening on ${appUrl}`);
+logger.info(`API documentation available at ${appUrl}/openapi`);
+
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+const LOG_CLOSE_TIMEOUT_MS = 2_000;
+
+let shuttingDown = false;
+
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+
+  shuttingDown = true;
+
+  // `bun --watch` on Windows hard-exits the process before async work (and
+  // buffered log writes) can finish, so announce the signal synchronously.
+  writeSync(1, `\n[fauxpoint] Received ${signal}, shutting down...\n`);
+  logger.info({ signal }, "Shutdown initiated");
+
+  // Force the process to exit if graceful cleanup takes too long.
+  const forceExit = setTimeout(() => {
+    logger.error(
+      { signal, timeoutMs: SHUTDOWN_TIMEOUT_MS },
+      "Graceful shutdown timed out; forcing exit",
+    );
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+
+  let exitCode = 0;
+
+  try {
+    // Stop accepting new requests and wait for active ones to finish.
+    await app.stop();
+
+    // Close the PostgreSQL connection pool.
+    await closeDatabase();
+
+    logger.info("Shutdown completed");
+  } catch (error) {
+    logger.error({ err: error, signal }, "Shutdown failed");
+    exitCode = 1;
+  } finally {
+    // Flush pending log writes, but never let logging block exit.
+    await Promise.race([closeLogger(), Bun.sleep(LOG_CLOSE_TIMEOUT_MS)]);
+    clearTimeout(forceExit);
+  }
+
+  process.exit(exitCode);
+}
+
+process.on("unhandledRejection", (reason) => {
+  logger.error({ err: reason }, "Unhandled promise rejection");
+});
+
+process.on("uncaughtException", (error) => {
+  logger.fatal({ err: error }, "Uncaught exception");
+  void shutdown("uncaughtException");
+});
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const) {
+  process.on(signal, () => void shutdown(signal));
+}

@@ -19,6 +19,7 @@ Read `ROADMAP.md` before starting substantial work. It is the implementation pla
 - Authentication: Better Auth.
 - Validation: Elysia TypeBox schemas.
 - Tests: Bun test runner.
+- Logging: pino, integrated with Elysia through `@bogeychan/elysia-logger`.
 - API documentation: the repository's existing Elysia OpenAPI setup.
 
 Use the versions already pinned in the repository. Do not upgrade release-candidate dependencies or replace libraries without discussing the trade-off first.
@@ -167,6 +168,14 @@ Do not implement an entire milestone in one unreviewable change. Finish, test, a
 - Return consistent error shapes with stable error codes.
 - Do not leak SQL errors, stack traces, secrets, or internal implementation details to clients.
 - Do not catch and suppress errors just to make a request appear successful.
+
+## Logging and process lifecycle
+
+- Use the shared pino logger from `src/libs/logger.ts` (`logger`, `closeLogger`). Do not use `console.*` in application code.
+- The logger emits human-readable output on interactive terminals and JSON elsewhere; `logs/fauxpoint.log` always receives structured entries at `debug` level and below. The file is gitignored.
+- Per-request logs are emitted automatically by the Elysia logger plugin in `src/app.ts`. Keep log payloads free of secrets; the logger already redacts common credential fields and does not log request bodies.
+- `src/index.ts` owns process lifecycle: it handles `SIGINT`, `SIGTERM`, `SIGHUP`, and `SIGBREAK`, drains the server with `app.stop()`, closes the database pool via `closeDatabase()`, flushes log streams via `closeLogger()`, and force-exits after a timeout. Do not install competing signal handlers or shutdown logic elsewhere.
+- Known platform limitation: `bun --watch` on Windows hard-exits the process immediately after dispatching a signal, so async cleanup cannot finish and buffered log writes are lost. The shutdown announcement is therefore written synchronously to fd 1; full graceful shutdown completes when running `bun src/index.ts` or `bun run start`.
 
 ## Testing requirements
 
