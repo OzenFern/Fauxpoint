@@ -8,9 +8,12 @@ import {
   mock,
   spyOn,
 } from "bun:test";
-import { inArray, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { Elysia } from "elysia";
-import { authPlugin } from "@/plugins/auth.ts";
+import { testUtils } from "better-auth/plugins";
+import type { TestHelpers } from "better-auth/plugins";
+import { createAuth } from "@/libs/auth.ts";
+import { createAuthPlugin } from "@/plugins/auth.ts";
 import { db } from "@db/index.ts";
 import {
   apikey as apikeyTable,
@@ -29,8 +32,11 @@ const usernameFor = (name: string) => `${name}${RUN_ID.slice(-6)}`;
 
 let now = Date.now();
 
+// Test-only auth instance with the test-utils plugin; production auth is untouched.
+const testAuth = createAuth([testUtils()]);
+
 const app = new Elysia()
-  .use(authPlugin)
+  .use(createAuthPlugin(testAuth))
   .get("/public", () => ({ message: "public" }))
   .get("/whoami", { auth: true }, ({ user }) => ({
     id: user.id,
@@ -104,9 +110,13 @@ function authGet(path: string, cookie?: string) {
   return request(path, { method: "GET", authEndpoint: true, cookie });
 }
 
-beforeAll(() => {
+let test: TestHelpers;
+
+beforeAll(async () => {
   spyOn(Date, "now").mockImplementation(() => now);
   spyOn(console, "warn").mockImplementation(() => {});
+  const ctx = await testAuth.$context;
+  test = (ctx as unknown as { test: TestHelpers }).test;
 });
 
 beforeEach(() => {
@@ -164,6 +174,30 @@ describe("Better Auth", () => {
 
       expect(response.status).toBeGreaterThanOrEqual(400);
       expect(response.status).toBeLessThan(500);
+    });
+
+    it("normalizes email to lowercase and rejects case-variant duplicates", async () => {
+      const mixedEmail = `MixedCase${RUN_ID.slice(-6)}@Example.com`;
+
+      const signUpResponse = await authPost("/sign-up/email", {
+        name: "mixed-case",
+        email: mixedEmail,
+        password: PASSWORD,
+      });
+      expect(signUpResponse.status).toBe(200);
+
+      const stored = await db
+        .select({ email: userTable.email })
+        .from(userTable)
+        .where(eq(userTable.email, mixedEmail.toLowerCase()));
+      expect(stored).toHaveLength(1);
+
+      const duplicateResponse = await authPost("/sign-up/email", {
+        name: "mixed-case-dup",
+        email: mixedEmail.toUpperCase(),
+        password: PASSWORD,
+      });
+      expect(duplicateResponse.status).toBe(422);
     });
   });
 
@@ -327,7 +361,10 @@ describe("Better Auth", () => {
 
   describe("API keys", () => {
     async function signUpWithKey(name: string) {
-      return { cookie: sessionCookie(await signUp(name)) };
+      const user = test.createUser({ email: emailFor(name), name });
+      await test.saveUser(user);
+      const { headers } = await test.login({ userId: user.id });
+      return { cookie: headers.get("cookie") ?? "" };
     }
 
     it("creates a key with the configured prefix and expiry", async () => {
@@ -475,6 +512,30 @@ describe("Better Auth", () => {
 
       const body = (await response.json()) as { email: string };
       expect(body.email).toBe(emailFor("keyuser"));
+    });
+
+    it("rejects requests after the per-key rate limit", async () => {
+      const { cookie } = await signUpWithKey("keyratelimit");
+      const createResponse = await authPost(
+        "/api-key/create",
+        { name: "limited-key" },
+        cookie,
+      );
+      const created = (await createResponse.json()) as { key: string };
+
+      let limited: Response | undefined;
+      for (let i = 0; i < 31; i++) {
+        const response = await request("/whoami", {
+          headers: { "x-api-key": created.key },
+        });
+        if (response.status !== 200) {
+          limited = response;
+          break;
+        }
+      }
+
+      expect(limited?.status).toBe(429);
+      expect(await limited?.text()).toContain("Rate limit exceeded");
     });
   });
 
