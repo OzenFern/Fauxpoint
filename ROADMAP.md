@@ -3,7 +3,7 @@
 > An implementation-focused roadmap for the Fauxpoint MVP. This document is both a progress tracker and a step-by-step guide for contributors.
 >
 > **Last reviewed:** 2026-12-18  
-> **Current position:** Authentication is implemented and tested (38 passing tests). Phase 3 cleanup is nearly done — the changeset is ready to commit. Phase 4 is next.
+> **Current position:** Authentication is implemented and tested (40 passing tests). Phase 3 cleanup is complete — the changeset is committed. Phase 4 is next.
 
 ## Product direction
 
@@ -49,20 +49,20 @@ These decisions reflect the current project direction. Change them deliberately,
 
 ## Progress at a glance
 
-| Phase | Milestone                                  | Status                                  |
-| ----- | ------------------------------------------ | --------------------------------------- |
-| 0     | Project foundation                         | Complete                                |
-| 1     | Health checks, OpenAPI and test foundation | Complete                                |
-| 2     | PostgreSQL, Docker Compose and Drizzle     | Complete                                |
-| 3     | Authentication and API-key plugin setup    | Implemented; cleanup and commit pending |
-| 4     | Fauxpoint API-key management routes        | Next                                    |
-| 5     | Workspace management                       | Not started                             |
-| 6     | Mock endpoint management                   | Not started                             |
-| 7     | Runtime mocking engine                     | Not started                             |
-| 8     | Request logging                            | Not started                             |
-| 9     | Hardening, documentation and MVP release   | Not started                             |
+| Phase | Milestone                                  | Status      |
+| ----- | ------------------------------------------ | ----------- |
+| 0     | Project foundation                         | Complete    |
+| 1     | Health checks, OpenAPI and test foundation | Complete    |
+| 2     | PostgreSQL, Docker Compose and Drizzle     | Complete    |
+| 3     | Authentication and API-key plugin setup    | Complete    |
+| 4     | Fauxpoint API-key management routes        | Next        |
+| 5     | Workspace management                       | Not started |
+| 6     | Mock endpoint management                   | Not started |
+| 7     | Runtime mocking engine                     | Not started |
+| 8     | Request logging                            | Not started |
+| 9     | Hardening, documentation and MVP release   | Not started |
 
-The current repository snapshot reports 38 passing tests across four files and a clean type/check command. Re-run the checks before relying on that status.
+The current repository snapshot reports 40 passing tests across four files and a clean `bun run verify`. Re-run the checks before relying on that status.
 
 ---
 
@@ -87,6 +87,10 @@ The current repository snapshot reports 38 passing tests across four files and a
 - [x] Test cleanup handles API-key rows.
 - [x] Elysia rate limiter removed.
 - [x] Test directory renamed from `test/` to `tests/`.
+- [x] Tests run against a test-only auth instance using Better Auth's `testUtils` plugin.
+- [x] Auth macro maps Better Auth `APIError`s to their real status codes (e.g. per-key rate limit returns 429).
+- [x] Tests verify email normalization and case-insensitive uniqueness.
+- [x] Tests verify per-key API rate-limit enforcement.
 
 ### Cleanup before commit
 
@@ -101,7 +105,7 @@ The current repository snapshot reports 38 passing tests across four files and a
 - [x] Verify the API-key secret is not returned by list/detail/update operations.
 - [x] Run the full test suite.
 - [x] Run the configured project checks.
-- [ ] Commit the coherent authentication changeset.
+- [x] Commit the coherent authentication changeset.
 
 **Commit suggestion:** `feat(auth): add username and API key authentication`
 
