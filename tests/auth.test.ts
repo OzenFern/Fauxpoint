@@ -8,11 +8,14 @@ import {
   mock,
   spyOn,
 } from "bun:test";
-import { like } from "drizzle-orm";
+import { inArray, like } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { authPlugin } from "@/plugins/auth.ts";
 import { db } from "@db/index.ts";
-import { user as userTable } from "@db/schema/auth-schema.ts";
+import {
+  apikey as apikeyTable,
+  user as userTable,
+} from "@db/schema/auth-schema.ts";
 
 const BASE_URL = "http://localhost";
 const AUTH_ORIGIN = new URL(process.env.BETTER_AUTH_URL ?? `${BASE_URL}:3000`)
@@ -22,6 +25,7 @@ const RUN_ID = `auth-test-${crypto.randomUUID()}`;
 const PASSWORD = "da780626729e9d852a2863e3";
 
 const emailFor = (name: string) => `${RUN_ID}-${name}@example.test`;
+const usernameFor = (name: string) => `${name}${RUN_ID.slice(-6)}`;
 
 let now = Date.now();
 
@@ -40,9 +44,10 @@ function request(
     body?: unknown;
     cookie?: string;
     authEndpoint?: boolean;
+    headers?: Record<string, string>;
   } = {},
 ) {
-  const headers = new Headers();
+  const headers = new Headers(options.headers);
 
   if (options.body !== undefined) {
     headers.set("content-type", "application/json");
@@ -86,12 +91,17 @@ function sessionCookie(response: Response): string {
     .join("; ");
 }
 
-async function signUp(name: string) {
+async function signUp(name: string, username?: string) {
   return authPost("/sign-up/email", {
     name,
+    username,
     email: emailFor(name),
     password: PASSWORD,
   });
+}
+
+function authGet(path: string, cookie?: string) {
+  return request(path, { method: "GET", authEndpoint: true, cookie });
 }
 
 beforeAll(() => {
@@ -106,6 +116,17 @@ beforeEach(() => {
 afterAll(async () => {
   mock.restore();
   // The Better Auth schema should cascade deletes to related sessions/accounts.
+  const testUsers = await db
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(like(userTable.email, `${RUN_ID}-%`));
+  const userIds = testUsers.map((u) => u.id);
+  if (userIds.length > 0) {
+    // apikey rows have no FK cascade, so remove them before the users.
+    await db
+      .delete(apikeyTable)
+      .where(inArray(apikeyTable.referenceId, userIds));
+  }
   await db.delete(userTable).where(like(userTable.email, `${RUN_ID}-%`));
 });
 
@@ -169,6 +190,35 @@ describe("Better Auth", () => {
 
       expect(response.status).toBe(401);
       expect(sessionCookie(response)).toBe("");
+    });
+  });
+
+  describe("username", () => {
+    it("stores the username provided at sign-up", async () => {
+      const username = usernameFor("ivan");
+      const response = await signUp("ivan", username);
+
+      expect(response.status).toBe(200);
+
+      const body = (await response.json()) as {
+        user: { username: string | null; displayUsername: string | null };
+      };
+
+      expect(body.user.username).toBe(username);
+      expect(body.user.displayUsername).toBe(username);
+    });
+
+    it("signs in with username and password", async () => {
+      const username = usernameFor("judy");
+      await signUp("judy", username);
+
+      const response = await authPost("/sign-in/username", {
+        username,
+        password: PASSWORD,
+      });
+
+      expect(response.status).toBe(200);
+      expect(sessionCookie(response)).not.toBe("");
     });
   });
 
@@ -272,6 +322,159 @@ describe("Better Auth", () => {
 
       expect(firstUser.email).toBe(emailFor("gina"));
       expect(secondUser.email).toBe(emailFor("hank"));
+    });
+  });
+
+  describe("API keys", () => {
+    async function signUpWithKey(name: string) {
+      return { cookie: sessionCookie(await signUp(name)) };
+    }
+
+    it("creates a key with the configured prefix and expiry", async () => {
+      const { cookie } = await signUpWithKey("keyowner");
+
+      const response = await authPost(
+        "/api-key/create",
+        { name: "ci-key" },
+        cookie,
+      );
+
+      expect(response.status).toBe(200);
+
+      const body = (await response.json()) as {
+        id: string;
+        name: string;
+        key: string;
+        prefix: string;
+        expiresAt: string;
+      };
+
+      expect(body.name).toBe("ci-key");
+      expect(body.key).toStartWith("fp_live_");
+      expect(body.expiresAt).toBeTruthy();
+    });
+
+    it("requires a name when creating a key", async () => {
+      const { cookie } = await signUpWithKey("noname");
+
+      const response = await authPost("/api-key/create", {}, cookie);
+
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBeLessThan(500);
+    });
+
+    it("rejects key management without a session", async () => {
+      const response = await authPost("/api-key/create", { name: "noauth" });
+
+      expect(response.status).toBe(401);
+    });
+
+    it("lists keys without exposing the secret", async () => {
+      const { cookie } = await signUpWithKey("keylister");
+      const createResponse = await authPost(
+        "/api-key/create",
+        { name: "listed-key" },
+        cookie,
+      );
+      expect(createResponse.status).toBe(200);
+
+      const listResponse = await authGet("/api-key/list", cookie);
+
+      expect(listResponse.status).toBe(200);
+
+      const body = (await listResponse.json()) as {
+        apiKeys: { name: string; key?: string }[];
+      };
+
+      expect(body.apiKeys).toHaveLength(1);
+      expect(body.apiKeys[0]?.name).toBe("listed-key");
+      expect(body.apiKeys[0]).not.toHaveProperty("key");
+    });
+
+    it("gets key metadata by id", async () => {
+      const { cookie } = await signUpWithKey("keygetter");
+      const createResponse = await authPost(
+        "/api-key/create",
+        { name: "meta-key" },
+        cookie,
+      );
+      const created = (await createResponse.json()) as { id: string };
+
+      const getResponse = await authGet(
+        `/api-key/get?id=${created.id}`,
+        cookie,
+      );
+
+      expect(getResponse.status).toBe(200);
+
+      const body = (await getResponse.json()) as { name: string };
+      expect(body.name).toBe("meta-key");
+    });
+
+    it("renames a key via update", async () => {
+      const { cookie } = await signUpWithKey("keyrenamer");
+      const createResponse = await authPost(
+        "/api-key/create",
+        { name: "old-name" },
+        cookie,
+      );
+      const created = (await createResponse.json()) as { id: string };
+
+      const updateResponse = await authPost(
+        "/api-key/update",
+        { keyId: created.id, name: "new-name" },
+        cookie,
+      );
+
+      expect(updateResponse.status).toBe(200);
+
+      const body = (await updateResponse.json()) as { name: string };
+      expect(body.name).toBe("new-name");
+    });
+
+    it("deletes a key", async () => {
+      const { cookie } = await signUpWithKey("keydeleter");
+      const createResponse = await authPost(
+        "/api-key/create",
+        { name: "doomed-key" },
+        cookie,
+      );
+      const created = (await createResponse.json()) as { id: string };
+
+      const deleteResponse = await authPost(
+        "/api-key/delete",
+        { keyId: created.id },
+        cookie,
+      );
+
+      expect(deleteResponse.status).toBe(200);
+
+      const getResponse = await authGet(
+        `/api-key/get?id=${created.id}`,
+        cookie,
+      );
+      expect(getResponse.status).toBe(404);
+    });
+
+    it("authenticates protected routes via the x-api-key header", async () => {
+      const { cookie } = await signUpWithKey("keyuser");
+      const createResponse = await authPost(
+        "/api-key/create",
+        { name: "access-key" },
+        cookie,
+      );
+      const created = (await createResponse.json()) as {
+        key: string;
+      };
+
+      const response = await request("/whoami", {
+        headers: { "x-api-key": created.key },
+      });
+
+      expect(response.status).toBe(200);
+
+      const body = (await response.json()) as { email: string };
+      expect(body.email).toBe(emailFor("keyuser"));
     });
   });
 

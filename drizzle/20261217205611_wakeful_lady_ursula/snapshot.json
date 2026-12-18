@@ -1,0 +1,132 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "26b860cc-3ad7-4080-8b75-d253fcdd59a2",
+  "prevIds": ["92d9bb95-7e4a-4bfc-9652-eb3b2ebce7ea"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "user", "username"],
+      "writes": [
+        "s|col|public.user.username",
+        "n|col|public.user.username",
+        "e|col|public.user.username"
+      ],
+      "reads": ["n|tbl|public.user", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "user", "display_username"],
+      "writes": [
+        "s|col|public.user.display_username",
+        "n|col|public.user.display_username",
+        "e|col|public.user.display_username"
+      ],
+      "reads": ["n|tbl|public.user", "n|sch|public"]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "apikey",
+        "rate_limit_time_window"
+      ],
+      "writes": ["s|colprop|public.apikey.rate_limit_time_window.default"],
+      "reads": [
+        "n|tbl|public.apikey",
+        "n|sch|public",
+        "n|col|public.apikey.rate_limit_time_window"
+      ],
+      "sqlHash": "f2a9034f1076d064"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "apikey", "rate_limit_max"],
+      "writes": ["s|colprop|public.apikey.rate_limit_max.default"],
+      "reads": [
+        "n|tbl|public.apikey",
+        "n|sch|public",
+        "n|col|public.apikey.rate_limit_max"
+      ],
+      "sqlHash": "edbf23921759cb62"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": ["table", "public", "user"],
+      "writes": [
+        "s|uq|public.user.user_username_key",
+        "n|uq|public.user.user_username_key",
+        "e|uq|public.user.user_username_key",
+        "n|con|public.user.user_username_key",
+        "n|rel|public.user_username_key"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user.username"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "username",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "display_username",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "user_username_key",
+        "nameExplicit": false,
+        "columns": ["username"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"apikey\",\"rate_limit_time_window\"]",
+      "set": {
+        "default": "60000"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"apikey\",\"rate_limit_max\"]",
+      "set": {
+        "default": "30"
+      }
+    }
+  ]
+}
