@@ -1,8 +1,9 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { apiKey } from "@better-auth/api-key";
+import { username } from "better-auth/plugins";
 import { db } from "@db/index.ts";
 import * as schema from "@/libs/db/schema/auth-schema.ts";
-import { openAPI } from "better-auth/plugins";
 
 export const auth = betterAuth({
   appName: "Fauxpoint",
@@ -23,5 +24,24 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 10, max: 3 },
     },
   },
-  plugins: [openAPI()],
+  plugins: [
+    apiKey({
+      references: "user",
+      defaultPrefix: "fp_live_",
+      requireName: true,
+      keyExpiration: {
+        defaultExpiresIn: 60 * 60 * 24 * 90, // 90 days
+      },
+      permissions: {
+        defaultPermissions: {},
+      },
+      enableSessionForAPIKeys: true,
+      rateLimit: {
+        enabled: true,
+        timeWindow: 1000 * 60, // 1 minute
+        maxRequests: 30,
+      },
+    }),
+    username(),
+  ],
 });

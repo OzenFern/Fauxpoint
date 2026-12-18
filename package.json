@@ -16,20 +16,20 @@
     "db:studio": "bunx --bun drizzle-kit studio"
   },
   "dependencies": {
+    "@better-auth/api-key": "^1.7.29",
     "@better-auth/drizzle-adapter": "^1.7.29",
+    "elysia": "^2.0.0-rc.9",
     "@elysia/eden": "^2.0.0-rc.1",
     "@elysia/openapi": "^2.0.0-rc.1",
     "better-auth": "^1.7.29",
-    "drizzle-orm": "^1.0.0-rc.6",
-    "elysia-rate-limit": "^5.1.2"
+    "drizzle-orm": "^1.0.0-rc.6"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "bun-types": "latest",
     "drizzle-kit": "^1.0.0-rc.6",
-    "elysia": "^2.0.0-rc.6",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2007"
   },
-  "module": "src/index.js"
+  "module": "src/index.ts"
 }
