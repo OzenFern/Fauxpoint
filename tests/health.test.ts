@@ -58,15 +58,10 @@ describe("/health", () => {
     });
 
     it("GET /health/ready returns 500 when an unexpected error occurs", async () => {
-      // The request logger reads the clock in a global onRequest hook before
-      // the handler runs; fail only the handler's read so the error stays
-      // inside the route and reaches the health plugin's error handler.
-      const realNow = performance.now.bind(performance);
-      let calls = 0;
-      spyOn(performance, "now").mockImplementation(() => {
-        calls += 1;
-        if (calls === 2) throw new Error("timer unavailable");
-        return realNow();
+      // checkReadiness calls timestamp() outside its try block, so a failure
+      // there is an unexpected error that reaches the route's error handler.
+      spyOn(Date.prototype, "toISOString").mockImplementation(() => {
+        throw new Error("clock unavailable");
       });
 
       const { error, status } = await api.health.ready.get();

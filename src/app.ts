@@ -1,12 +1,11 @@
 import { Elysia } from "elysia";
 import health from "@/routes/health";
 import { authPlugin } from "@/plugins/auth.ts";
+import { requestLogPlugin } from "@/plugins/request-log.ts";
 import openapi, { fromTypes } from "@elysia/openapi";
-import { wrap } from "@bogeychan/elysia-logger";
-import { logger } from "@/libs/logger.ts";
 
 const app = new Elysia()
-  .use(wrap(logger))
+  .use(requestLogPlugin)
   .use(
     openapi({
       references: fromTypes(),
