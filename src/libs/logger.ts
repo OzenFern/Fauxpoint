@@ -44,9 +44,14 @@ export const logger = pino(
   ]),
 );
 
-export async function closeLogger(): Promise<void> {
-  logger.flush();
-  await Promise.allSettled(
-    [consoleStream, fileStream].map(async (stream) => stream.end()),
-  );
+export function closeLogger(): void {
+  for (const stream of [consoleStream, fileStream]) {
+    try {
+      stream.flushSync();
+      stream.end();
+    } catch (error) {
+      // Best effort: logging must never prevent shutdown.
+      logger.error({ err: error }, "Failed to flush or close a log stream");
+    }
+  }
 }

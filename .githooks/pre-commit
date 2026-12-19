@@ -2,5 +2,5 @@
 set -e
 
 bun fmt --staged
-bun oxlint --type-aware
+bun lint --staged --type-aware --fix
 bun check
