@@ -66,7 +66,7 @@ bun fmt
 ```
 
 - `bun test` runs the test suite.
-- `bun run verify` runs the repository's full verification (format check, oxlint, and typecheck). Inspect `package.json` to confirm its exact contents.
+- `bun run verify` runs the repository's full verification (format check, `bun lint --type-aware`, and typecheck). Inspect `package.json` to confirm its exact contents.
 - `bun fmt` formats the repository according to its configured formatter.
 - Run the relevant Drizzle migration commands from the existing package scripts. Do not invent or substitute migration commands; inspect `package.json` and the Drizzle configuration first.
 

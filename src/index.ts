@@ -23,7 +23,6 @@ logger.info(`Listening on ${appUrl}`);
 logger.info(`API documentation available at ${appUrl}/openapi`);
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
-const LOG_CLOSE_TIMEOUT_MS = 2_000;
 
 let shuttingDown = false;
 
@@ -60,8 +59,8 @@ async function shutdown(signal: string) {
     logger.error({ err: error, signal }, "Shutdown failed");
     exitCode = 1;
   } finally {
-    // Flush pending log writes, but never let logging block exit.
-    await Promise.race([closeLogger(), Bun.sleep(LOG_CLOSE_TIMEOUT_MS)]);
+    // Flush pending log writes; closeLogger is synchronous and bounded.
+    closeLogger();
     clearTimeout(forceExit);
   }
 
