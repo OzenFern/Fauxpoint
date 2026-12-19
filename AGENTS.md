@@ -117,9 +117,9 @@ Do not implement an entire milestone in one unreviewable change. Finish, test, a
 - Better Auth's built-in rate limiting protects the `/api/auth/*` endpoints. There is no separate HTTP rate-limit package; introduce one only if a concrete need is demonstrated.
 - Do not create a second API-key table or custom key hashing/verification flow.
 - The current API-key configuration uses the `fp_live_` prefix, a 90-day expiry, a 30-requests-per-minute per-key limit, and `enableSessionForAPIKeys`. Treat the actual configuration in `src/libs/auth.ts` as authoritative.
-- Users manage their API keys through their authenticated Better Auth session. Fauxpoint's `/api/v1/api-keys` routes are a clean application-facing management interface over the plugin; they must not duplicate its storage or security implementation.
+- Users manage their API keys through Better Auth's built-in `/api/auth/api-key/*` endpoints using their authenticated session. Do not build `/api/v1/api-keys` wrapper routes or any second management interface over the plugin.
 - Return the complete API-key secret only at creation time, if supported by the plugin's configured flow. Never return it from list, detail, or update operations.
-- Verify the exact Better Auth plugin API and endpoint behavior against the installed version before implementing wrappers. Do not guess method names or request payloads.
+- Verify the exact Better Auth plugin API and endpoint behavior against the installed version before use. Do not guess method names or request payloads.
 
 ### Authorization and ownership
 
@@ -226,7 +226,6 @@ Run `bun fmt` when formatting has changed or generated files have been updated.
 - Update API documentation when public routes or response contracts change.
 - Keep documentation aligned with the actual implementation; do not mark work complete based only on code existing.
 - Use concise conventional commit messages, for example:
-  - `feat(api-keys): add key management routes`
   - `feat(workspaces): add workspace CRUD`
   - `fix(runtime): enforce private workspace credentials`
   - `test(mocks): cover route matching edge cases`

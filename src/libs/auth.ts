@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import type { BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { apiKey } from "@better-auth/api-key";
-import { username } from "better-auth/plugins";
+import { openAPI, username } from "better-auth/plugins";
 import { db } from "@db/index.ts";
 import * as schema from "@/libs/db/schema/auth-schema.ts";
 
@@ -27,6 +27,7 @@ export function createAuth(additionalPlugins: BetterAuthPlugin[] = []) {
       },
     },
     plugins: [
+      openAPI(),
       apiKey({
         references: "user",
         defaultPrefix: "fp_live_",

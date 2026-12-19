@@ -2,8 +2,8 @@
 
 > An implementation-focused roadmap for the Fauxpoint MVP. This document is both a progress tracker and a step-by-step guide for contributors.
 >
-> **Last reviewed:** 2026-12-18  
-> **Current position:** Authentication is implemented and tested (40 passing tests). Phase 3 cleanup is complete — the changeset is committed. Phase 4 is next.
+> **Last reviewed:** 2026-12-19  
+> **Current position:** Authentication is implemented and tested (44 passing tests). Phase 3 cleanup is complete — the changeset is committed. Phase 4 was removed; Phase 5 is next.
 
 ## Product direction
 
@@ -55,14 +55,14 @@ These decisions reflect the current project direction. Change them deliberately,
 | 1     | Health checks, OpenAPI and test foundation | Complete    |
 | 2     | PostgreSQL, Docker Compose and Drizzle     | Complete    |
 | 3     | Authentication and API-key plugin setup    | Complete    |
-| 4     | Fauxpoint API-key management routes        | Next        |
+| 4     | Fauxpoint API-key management routes        | Removed     |
 | 5     | Workspace management                       | Not started |
 | 6     | Mock endpoint management                   | Not started |
 | 7     | Runtime mocking engine                     | Not started |
 | 8     | Request logging                            | Not started |
 | 9     | Hardening, documentation and MVP release   | Not started |
 
-The current repository snapshot reports 40 passing tests across four files and a clean `bun run verify`. Re-run the checks before relying on that status.
+The current repository snapshot reports 44 passing tests across five files and a clean `bun run verify`. Re-run the checks before relying on that status.
 
 ---
 
@@ -119,52 +119,9 @@ Verified during cleanup: Better Auth normalizes emails to lowercase at sign-up, 
 
 ---
 
-## Phase 4 — API-key management routes
+## Phase 4 — API-key management routes (removed)
 
-**Goal:** Give users a stable Fauxpoint API for managing their Better Auth API keys.
-
-### Routes
-
-| Method   | Endpoint               | Purpose                                     |
-| -------- | ---------------------- | ------------------------------------------- |
-| `POST`   | `/api/v1/api-keys`     | Create an API key                           |
-| `GET`    | `/api/v1/api-keys`     | List the authenticated user's keys          |
-| `GET`    | `/api/v1/api-keys/:id` | Retrieve key metadata                       |
-| `PATCH`  | `/api/v1/api-keys/:id` | Update supported key metadata/configuration |
-| `DELETE` | `/api/v1/api-keys/:id` | Revoke/delete a key                         |
-
-These management routes require the user's Better Auth session. They are not protected by the API key being created or managed.
-
-Keep Better Auth's default `/api/auth/*` routes intact. The Fauxpoint routes should call the supported Better Auth server/plugin API for the installed version. Confirm exact method names and payloads from the installed version's types and documentation—do not guess.
-
-### Implementation steps
-
-- [ ] Inspect the installed Better Auth API Key plugin types and server API.
-- [ ] Decide which plugin-supported fields Fauxpoint exposes.
-- [ ] Define TypeBox request and response schemas.
-- [ ] Implement service functions that call the plugin's supported API.
-- [ ] Implement thin Elysia controllers under `src/routes/api-keys/`.
-- [ ] Enforce session authentication.
-- [ ] Enforce that users can manage only their own keys.
-- [ ] Return the full secret only in the creation response, if the plugin supports that flow.
-- [ ] Never return the full secret in list, detail, or update responses.
-- [ ] Document expiration and rate-limit behavior.
-- [ ] Add integration tests.
-
-### Tests and acceptance criteria
-
-- [ ] Authenticated user can create a key.
-- [ ] Authenticated user can list only their own keys.
-- [ ] Authenticated user can retrieve their key metadata.
-- [ ] Authenticated user can update supported metadata.
-- [ ] Authenticated user can revoke a key.
-- [ ] Unauthenticated users cannot manage keys.
-- [ ] A user cannot read, update, or revoke another user's key.
-- [ ] Revoked and invalid keys cannot authenticate management requests.
-- [ ] API-key rate limiting is verified.
-- [ ] No endpoint except key creation reveals the full secret.
-
-**Exit criteria:** API-key CRUD works through `/api/v1/api-keys` without duplicating Better Auth's storage, hashing, verification, or lifecycle logic.
+**Status:** Removed. Better Auth's built-in `/api/auth/api-key/*` endpoints already provide API-key creation, listing, retrieval, update, and deletion, so dedicated `/api/v1/api-keys` wrapper routes are out of scope for the MVP. Management API consumers authenticate with an API key via the `x-api-key` header; key lifecycle is handled entirely through Better Auth.
 
 ---
 
@@ -519,12 +476,8 @@ src/
 │       └── schema/
 ├── plugins/
 │   ├── auth.ts
-│   └── api-key.ts
+│   └── request-log.ts
 └── routes/
-    ├── api-keys/
-    │   ├── index.ts
-    │   ├── service.ts
-    │   └── model.ts
     ├── workspaces/
     │   ├── index.ts
     │   ├── service.ts
@@ -546,7 +499,6 @@ src/
 
 tests/
 ├── auth.test.ts
-├── api-keys.test.ts
 ├── workspaces.test.ts
 ├── mocks.test.ts
 ├── runtime.test.ts
