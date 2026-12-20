@@ -2,8 +2,8 @@
 
 > An implementation-focused roadmap for the Fauxpoint MVP. This document is both a progress tracker and a step-by-step guide for contributors.
 >
-> **Last reviewed:** 2026-12-19  
-> **Current position:** Authentication is implemented and tested (44 passing tests). Phase 3 cleanup is complete — the changeset is committed. Phase 4 was removed; Phase 5 is next.
+> **Last reviewed:** 2026-12-20  
+> **Current position:** Workspace management is implemented and tested (54 passing tests). Phase 5 is complete — the changeset is committed. Phase 6 is next.
 
 ## Product direction
 
@@ -56,13 +56,13 @@ These decisions reflect the current project direction. Change them deliberately,
 | 2     | PostgreSQL, Docker Compose and Drizzle     | Complete    |
 | 3     | Authentication and API-key plugin setup    | Complete    |
 | 4     | Fauxpoint API-key management routes        | Removed     |
-| 5     | Workspace management                       | Not started |
+| 5     | Workspace management                       | Complete    |
 | 6     | Mock endpoint management                   | Not started |
 | 7     | Runtime mocking engine                     | Not started |
 | 8     | Request logging                            | Not started |
 | 9     | Hardening, documentation and MVP release   | Not started |
 
-The current repository snapshot reports 44 passing tests across five files and a clean `bun run verify`. Re-run the checks before relying on that status.
+The current repository snapshot reports 61 passing tests across seven files and a clean `bun run verify`. Re-run the checks before relying on that status.
 
 ---
 
@@ -158,35 +158,51 @@ Review whether any additional columns are required before generating the migrati
 
 ### Implementation steps
 
-- [ ] Define the Drizzle workspace schema and relations.
-- [ ] Add foreign key from `user_id` to Better Auth's user table.
-- [ ] Add unique constraint/index for the workspace slug.
-- [ ] Add index for workspace ownership lookups.
-- [ ] Add a check constraint or equivalent validation for access mode.
-- [ ] Generate and inspect the migration.
-- [ ] Define TypeBox request/response schemas.
-- [ ] Implement workspace services.
-- [ ] Implement workspace controllers.
-- [ ] Implement ownership checks for every operation.
-- [ ] Implement slug validation and conflict handling.
-- [ ] Make `private` the default access mode.
-- [ ] Design secure runtime credential generation and hashing.
-- [ ] Add a credential creation/rotation flow that reveals the secret only once.
-- [ ] Ensure ordinary workspace responses never include the credential or its hash.
-- [ ] Add unit and integration tests.
+- [x] Define the Drizzle workspace schema and relations.
+- [x] Add foreign key from `user_id` to Better Auth's user table.
+- [x] Add unique constraint/index for the workspace slug.
+- [x] Add index for workspace ownership lookups.
+- [x] Add a check constraint or equivalent validation for access mode.
+- [x] Generate and inspect the migration.
+- [x] Define TypeBox request/response schemas.
+- [x] Implement workspace services.
+- [x] Implement workspace controllers.
+- [x] Implement ownership checks for every operation.
+- [x] Implement slug validation and conflict handling.
+- [x] Make `private` the default access mode.
+- [x] Design secure runtime credential generation and hashing.
+- [x] Add a credential creation/rotation flow that reveals the secret only once.
+- [x] Ensure ordinary workspace responses never include the credential or its hash.
+- [x] Add unit and integration tests.
+
+### Runtime credential design
+
+- `POST /api/v1/workspaces/:workspaceId/runtime-credentials` creates a credential on first call and rotates it on subsequent calls, returning the plaintext secret exactly once per call.
+- Credentials use the `fp_rt_` prefix followed by 32 random bytes encoded as base64url.
+- Only the SHA-256 hex digest is stored in `runtime_key_hash`; verification compares digests.
+- Workspace responses expose `hasRuntimeCredential` (boolean) so clients can tell whether a credential exists without ever seeing the secret or hash.
 
 ### Tests and acceptance criteria
 
-- [ ] Create, list, retrieve, update, and delete workspaces.
-- [ ] Listing returns only the authenticated user's workspaces.
-- [ ] Another user cannot retrieve, update, or delete a workspace by guessing its ID.
-- [ ] Duplicate slugs are rejected.
-- [ ] Invalid access modes are rejected.
-- [ ] A workspace defaults to `private`.
-- [ ] Runtime credentials are not exposed in ordinary responses.
-- [ ] Database constraints enforce ownership and uniqueness invariants.
+- [x] Create, list, retrieve, update, and delete workspaces.
+- [x] Listing returns only the authenticated user's workspaces.
+- [x] Another user cannot retrieve, update, or delete a workspace by guessing its ID.
+- [x] Duplicate slugs are rejected.
+- [x] Invalid access modes are rejected.
+- [x] A workspace defaults to `private`.
+- [x] Runtime credentials are not exposed in ordinary responses.
+- [x] Database constraints enforce ownership and uniqueness invariants.
 
 **Exit criteria:** Users can manage isolated workspaces through the management API.
+
+### Error handling
+
+Implemented alongside Phase 5:
+
+- `AppError` (`src/libs/errors.ts`) is the base class for domain errors; feature errors such as `WorkspaceError` and `NotReadyError` extend it and carry `status`, `code`, `message`, and an optional `responseBody` override.
+- `src/plugins/error-handler.ts` is registered with `.onError` on the root app instance and maps `AppError`, Elysia `ValidationError`/`ParseError`/`NotFound`, and unexpected errors to a consistent `{ error: { code, message } }` envelope. Plugin-scoped `.onError` only covers that plugin's routes, so the handler must stay on the root instance.
+- `NotReadyError` uses `responseBody` to preserve the `/health/ready` payload shape.
+- Error logging is owned by `errorHandler`; the request logger emits exactly one access entry per request and no longer uses `@bogeychan/elysia-logger`'s auto-logging (the package is still used for its pino formatters/serializers in `src/libs/logger.ts`).
 
 ---
 

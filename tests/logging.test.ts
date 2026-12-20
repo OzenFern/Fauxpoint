@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { Elysia } from "elysia";
 import app from "@/app.ts";
 import { requestLogPlugin } from "@/plugins/request-log.ts";
+import { errorHandler } from "@/plugins/error-handler.ts";
 import { logger } from "@/libs/logger.ts";
 
 type LogLevel = "info" | "warn" | "error";
@@ -36,13 +37,8 @@ function captureLogs() {
 const accessLogs = () =>
   logCalls.filter((call) => call.msg === "Request completed");
 
-const errorDetailLogs = () =>
-  logCalls.filter(
-    (call) =>
-      typeof call.arg === "object" &&
-      call.arg !== null &&
-      (call.arg as { isError?: boolean }).isError === true,
-  );
+const unhandledErrorLogs = () =>
+  logCalls.filter((call) => call.msg === "Unhandled request error");
 
 const request = (path: string) =>
   app.handle(new Request(`http://localhost${path}`));
@@ -114,12 +110,15 @@ describe("request logging", () => {
     expect(logCalls).toHaveLength(1);
   });
 
-  it("logs thrown exceptions and plugin error details", async () => {
+  it("logs thrown exceptions via the access log and error handler", async () => {
     captureLogs();
 
-    const testApp = new Elysia().use(requestLogPlugin).get("/boom", () => {
-      throw new Error("boom");
-    });
+    const testApp = new Elysia()
+      .use(requestLogPlugin)
+      .onError(errorHandler)
+      .get("/boom", () => {
+        throw new Error("boom");
+      });
 
     const res = await testApp.handle(new Request("http://localhost/boom"));
 
@@ -134,7 +133,8 @@ describe("request logging", () => {
       },
     });
 
-    expect(errorDetailLogs()).toHaveLength(1);
+    expect(unhandledErrorLogs()).toHaveLength(1);
+    expect(unhandledErrorLogs()[0]?.level).toBe("error");
     expect(logCalls).toHaveLength(2);
   });
 });

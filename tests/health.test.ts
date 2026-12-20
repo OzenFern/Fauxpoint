@@ -66,13 +66,14 @@ describe("/health", () => {
 
       const { error, status } = await api.health.ready.get();
       const body = (
-        error as EdenFetchError<number, { status: string; message: string }>
+        error as unknown as {
+          value: { error: { code: string; message: string } };
+        }
       ).value;
 
       expect(status).toBe(500);
       expect(body).toMatchObject({
-        status: "error",
-        message: "Internal server error",
+        error: { code: "internal_server_error" },
       });
     });
 

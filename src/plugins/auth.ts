@@ -5,7 +5,7 @@ import { auth } from "../libs/auth";
 
 export function createAuthPlugin(authInstance: typeof auth) {
   return new Elysia({
-    name: "auth",
+    name: "better-auth",
   })
     .mount(authInstance.handler)
     .macro({
@@ -31,7 +31,8 @@ export function createAuthPlugin(authInstance: typeof auth) {
           };
         },
       },
-    });
+    })
+    .as("plugin");
 }
 
 const allowedPaths = new Set([
