@@ -4,7 +4,6 @@ import { Elysia } from "elysia";
 import { testUtils } from "better-auth/plugins";
 import type { TestHelpers } from "better-auth/plugins";
 import { createAuth } from "@/libs/auth.ts";
-import { createAuthPlugin } from "@/plugins/auth.ts";
 import { errorHandler } from "@/plugins/error-handler.ts";
 import workspaces from "@/routes/workspaces/index.ts";
 import { db } from "@db/index.ts";
@@ -17,8 +16,7 @@ const testAuth = createAuth([testUtils()]);
 
 const app = new Elysia()
   .onError(errorHandler)
-  .use(createAuthPlugin(testAuth))
-  .group("/api/v1", { auth: true }, (api) => api.use(workspaces));
+  .group("/api/v1", (api) => api.use(workspaces));
 
 let test: TestHelpers;
 
