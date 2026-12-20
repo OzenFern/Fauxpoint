@@ -3,36 +3,33 @@ import { APIError } from "better-auth";
 import type { ElysiaOpenAPIConfig } from "@elysia/openapi";
 import { auth } from "../libs/auth";
 
-export function createAuthPlugin(authInstance: typeof auth) {
+export function createAuthGuard(authInstance: typeof auth) {
   return new Elysia({
-    name: "better-auth",
-  })
-    .mount(authInstance.handler)
-    .macro({
-      auth: {
-        async derive({ status, request: { headers } }) {
-          let session;
-          try {
-            session = await authInstance.api.getSession({ headers });
-          } catch (error) {
-            if (error instanceof APIError) {
-              return status(error.statusCode, error.body);
-            }
-            throw error;
+    name: "auth-guard",
+  }).macro({
+    auth: {
+      async derive({ status, request: { headers } }) {
+        let session;
+        try {
+          session = await authInstance.api.getSession({ headers });
+        } catch (error) {
+          if (error instanceof APIError) {
+            return status(error.statusCode, error.body);
           }
+          throw error;
+        }
 
-          if (!session) {
-            return status(401, "Unauthorized");
-          }
+        if (!session) {
+          return status(401, "Unauthorized");
+        }
 
-          return {
-            user: session.user,
-            session: session.session,
-          };
-        },
+        return {
+          user: session.user,
+          session: session.session,
+        };
       },
-    })
-    .as("plugin");
+    },
+  });
 }
 
 const allowedPaths = new Set([
@@ -87,4 +84,4 @@ export const OpenAPI = {
   ),
 } as const;
 
-export const authPlugin = createAuthPlugin(auth);
+export const authGuard = createAuthGuard(auth);

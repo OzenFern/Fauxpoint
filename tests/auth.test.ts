@@ -13,7 +13,7 @@ import { Elysia } from "elysia";
 import { testUtils } from "better-auth/plugins";
 import type { TestHelpers } from "better-auth/plugins";
 import { createAuth } from "@/libs/auth.ts";
-import { createAuthPlugin } from "@/plugins/auth.ts";
+import { createAuthGuard } from "@/plugins/auth.ts";
 import { db } from "@db/index.ts";
 import {
   apikey as apikeyTable,
@@ -36,7 +36,8 @@ let now = Date.now();
 const testAuth = createAuth([testUtils()]);
 
 const app = new Elysia()
-  .use(createAuthPlugin(testAuth))
+  .use(createAuthGuard(testAuth))
+  .mount(testAuth.handler)
   .get("/public", () => ({ message: "public" }))
   .get("/whoami", { auth: true }, ({ user }) => ({
     id: user.id,

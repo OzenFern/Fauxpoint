@@ -16,10 +16,10 @@ import {
   rotateRuntimeCredential,
   updateWorkspace,
 } from "@/routes/workspaces/service.ts";
-import { authPlugin } from "@/plugins/auth.ts";
+import { authGuard } from "@/plugins/auth.ts";
 
 const workspaces = new Elysia({ prefix: "/workspaces" })
-  .use(authPlugin)
+  .use(authGuard)
   .guard({ auth: true })
   .get(
     "/",
