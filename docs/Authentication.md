@@ -1,0 +1,135 @@
+# Authentication
+
+Fauxpoint uses three distinct credentials. Do not mix them up:
+
+| Credential         | Prefix     | Used for                                | Issued by                       |
+| ------------------ | ---------- | --------------------------------------- | ------------------------------- |
+| Session cookie     | —          | `/api/auth/*` endpoints (sign-in, keys) | Better Auth sign-up/sign-in     |
+| API key            | `fp_live_` | `/api/v1/*` management API              | `POST /api/auth/api-key/create` |
+| Runtime credential | `fp_rt_`   | Runtime mock URLs (planned)             | `POST .../runtime-credentials`  |
+
+Rules that matter:
+
+- `/api/v1/*` accepts **only** `x-api-key`. A valid session cookie sent there
+  gets `401`.
+- `/api/auth/api-key/*` accepts **only** a session cookie. An API key sent
+  there gets `401`.
+- API keys never mint sessions, and their secrets are shown **once**, at
+  creation.
+- Runtime credentials are per-workspace, separate from API keys, and their
+  secrets are shown only when issued or rotated.
+
+## How it works underneath (raw HTTP)
+
+All `/api/auth/*` POSTs require an `Origin` header matching `BETTER_AUTH_URL`
+(Better Auth's CSRF check). Examples assume `http://localhost:3000`.
+
+### 1. Sign up
+
+```bash
+curl -c cookies.txt -X POST http://localhost:3000/api/auth/sign-up/email \
+  -H "content-type: application/json" \
+  -H "origin: http://localhost:3000" \
+  -d '{
+    "name": "Ada Lovelace",
+    "email": "ada@example.com",
+    "password": "correct-horse-battery",
+    "username": "ada"
+  }'
+```
+
+Returns `200` with the user object and sets a `better-auth.session_token`
+cookie. `username` is optional. Emails are normalized to lowercase;
+duplicates (case-insensitive) are rejected. Sign-up also signs you in.
+Rate limit: 3 sign-ups per minute per IP.
+
+### 2. Sign in
+
+```bash
+# Email + password
+curl -c cookies.txt -X POST http://localhost:3000/api/auth/sign-in/email \
+  -H "content-type: application/json" \
+  -H "origin: http://localhost:3000" \
+  -d '{ "email": "ada@example.com", "password": "correct-horse-battery" }'
+
+# Or username + password
+curl -c cookies.txt -X POST http://localhost:3000/api/auth/sign-in/username \
+  -H "content-type: application/json" \
+  -H "origin: http://localhost:3000" \
+  -d '{ "username": "ada", "password": "correct-horse-battery" }'
+```
+
+Returns `200` and sets the session cookie. Check the session any time with
+`GET /api/auth/get-session` (send the cookie). Rate limit: 3 attempts per 10
+seconds, including failures.
+
+### 3. Create an API key
+
+Key management uses your **session cookie**, not an API key:
+
+```bash
+curl -b cookies.txt -X POST http://localhost:3000/api/auth/api-key/create \
+  -H "content-type: application/json" \
+  -H "origin: http://localhost:3000" \
+  -d '{ "name": "my-cli" }'
+```
+
+Response includes the full secret **once**:
+
+```json
+{
+  "id": "...",
+  "name": "my-cli",
+  "key": "fp_live_...",
+  "prefix": "fp_live_",
+  "expiresAt": "..."
+}
+```
+
+Keys use the `fp_live_` prefix, expire after 90 days, and are rate-limited to
+30 requests/minute each. Store the `key` value — it is never returned again.
+
+Other key endpoints (all session-authenticated):
+
+| Method | Endpoint                           | Purpose                                     |
+| ------ | ---------------------------------- | ------------------------------------------- |
+| `GET`  | `/api/auth/api-key/list`           | List your keys (no secrets)                 |
+| `GET`  | `/api/auth/api-key/get?id=<keyId>` | Key metadata                                |
+| `POST` | `/api/auth/api-key/update`         | Rename: `{ "keyId": "...", "name": "new" }` |
+| `POST` | `/api/auth/api-key/delete`         | Revoke: `{ "keyId": "..." }`                |
+
+All `POST` calls to `/api/auth/*` need the `Origin` header.
+
+### 4. Call the management API
+
+```bash
+curl http://localhost:3000/api/v1/workspaces \
+  -H "x-api-key: fp_live_..."
+```
+
+### 5. Runtime credentials
+
+Private workspaces require a runtime credential once the runtime engine ships.
+You can already issue/rotate one:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/workspaces/<workspace-id>/runtime-credentials \
+  -H "x-api-key: fp_live_..."
+# → 201 { "credential": "fp_rt_..." }
+```
+
+The `fp_rt_...` secret is returned **only in this response**; only its hash is
+stored. Calling again rotates the credential. `hasRuntimeCredential` in
+workspace responses tells you whether one exists.
+
+## Common failures
+
+| Symptom                                                           | Cause                                                                            | Fix                                                                                                |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `403 {"code":"MISSING_OR_NULL_ORIGIN"}` on any `/api/auth/*` POST | Missing `Origin` header                                                          | Add `-H "origin: http://localhost:3000"` (must match `BETTER_AUTH_URL`)                            |
+| `401` on `api-key/create`                                         | No session cookie, expired session, or you sent an API key instead of the cookie | Re-run sign-in and keep `-c/-b cookies.txt`; key management requires a **session**, not an API key |
+| `400` on `api-key/create`                                         | Malformed request body                                                           | Check the JSON body                                                                                |
+| `429` on sign-in                                                  | Rate limit: 3 attempts per 10 seconds                                            | Wait ~10s and retry                                                                                |
+| `429` on `/api/v1/*`                                              | Per-key limit: 30 req/min                                                        | Wait for the window to reset or create another key                                                 |
+| `401` on `/api/v1/*` with a session cookie                        | Management API accepts API keys only — cookies are rejected                      | Send `x-api-key: fp_live_...` instead of the cookie                                                |
+| Interactive docs at `/openapi` can't authenticate                 | Auth endpoints need a session cookie; the docs UI doesn't send one automatically | Use curl or a REST client with cookie support for the auth steps                                   |

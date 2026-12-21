@@ -14,7 +14,23 @@ const app = new Elysia()
     openapi({
       references: fromTypes(),
       documentation: {
-        components: await OpenAPI.components,
+        info: {
+          title: "Fauxpoint API",
+          version: "0.1.0",
+          description:
+            "Fauxpoint management API. /api/v1 endpoints authenticate with an API key via the x-api-key header; /api/auth endpoints are provided by Better Auth and use session cookies.",
+        },
+        components: {
+          securitySchemes: {
+            "x-api-key": {
+              type: "apiKey",
+              in: "header",
+              name: "x-api-key",
+              description:
+                "Fauxpoint management API key (fp_live_...). Session cookies are not accepted on /api/v1.",
+            },
+          },
+        },
         paths: await OpenAPI.getPaths(),
       },
     }),

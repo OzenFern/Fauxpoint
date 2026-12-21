@@ -94,20 +94,52 @@ const allowedPaths = new Set([
 
 type OpenAPIDocumentation = NonNullable<ElysiaOpenAPIConfig["documentation"]>;
 type DocumentationPaths = NonNullable<OpenAPIDocumentation["paths"]>;
-type DocumentationComponents = NonNullable<OpenAPIDocumentation["components"]>;
 
 type GeneratedSchema = Awaited<
   ReturnType<typeof auth.api.generateOpenAPISchema>
 >;
 type GeneratedPaths = GeneratedSchema["paths"];
+type ComponentSchemas = NonNullable<
+  NonNullable<GeneratedSchema["components"]>["schemas"]
+>;
 
 let _schema: ReturnType<typeof auth.api.generateOpenAPISchema>;
 
 const getSchema = () => (_schema ??= auth.api.generateOpenAPISchema());
 
+// Replace `#/components/schemas/*` $refs with the schema itself so Better
+// Auth's component models don't need to be published in the docs.
+const inlineSchemaRefs = (
+  value: unknown,
+  schemas: ComponentSchemas,
+  seen: Set<string> = new Set(),
+): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((item) => inlineSchemaRefs(item, schemas, seen));
+  }
+  if (!value || typeof value !== "object") return value;
+
+  const record = value as Record<string, unknown>;
+  const ref = record.$ref;
+  if (typeof ref === "string" && ref.startsWith("#/components/schemas/")) {
+    const name = ref.slice("#/components/schemas/".length);
+    const schema = schemas[name];
+    if (schema === undefined || seen.has(name)) return {};
+    return inlineSchemaRefs(schema, schemas, new Set([...seen, name]));
+  }
+
+  return Object.fromEntries(
+    Object.entries(record).map(([key, item]) => [
+      key,
+      inlineSchemaRefs(item, schemas, seen),
+    ]),
+  );
+};
+
 export const OpenAPI = {
   getPaths: async (prefix = "/api/auth") => {
-    const { paths } = await getSchema();
+    const { paths, components } = await getSchema();
+    const schemas = components?.schemas ?? {};
     const reference: GeneratedPaths = {};
 
     for (const path of Object.keys(paths)) {
@@ -115,20 +147,22 @@ export const OpenAPI = {
       if (!item || !allowedPaths.has(path)) continue;
 
       const key = prefix + path;
-      reference[key] = item;
+      reference[key] = inlineSchemaRefs(
+        item,
+        schemas,
+      ) as GeneratedPaths[string];
 
       for (const method of ["get", "post", "put", "patch", "delete"] as const) {
-        const operation = item[method];
-        if (operation) operation.tags = ["Better Auth"];
+        const operation = reference[key]?.[method];
+        if (operation) {
+          operation.tags = ["Better Auth"];
+          delete operation.security;
+        }
       }
     }
 
     return reference as unknown as DocumentationPaths;
   },
-
-  components: getSchema().then(
-    ({ components }) => components as unknown as DocumentationComponents,
-  ),
 } as const;
 
 export const authGuard = createAuthGuard(auth);
