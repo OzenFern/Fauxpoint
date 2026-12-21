@@ -62,7 +62,7 @@ These decisions reflect the current project direction. Change them deliberately,
 | 8     | Request logging                            | Not started |
 | 9     | Hardening, documentation and MVP release   | Not started |
 
-The current repository snapshot reports 61 passing tests across seven files and a clean `bun run verify`. Re-run the checks before relying on that status.
+The current repository snapshot reports 63 passing tests across seven files and a clean `bun run verify`. Re-run the checks before relying on that status.
 
 ---
 
@@ -114,6 +114,8 @@ The current repository snapshot reports 61 passing tests across seven files and 
 The current Better Auth `apikey.referenceId` column has no foreign key to the user table. Do not add one without checking Better Auth's supported schema and deletion lifecycle. The current test cleanup handles orphaned API-key rows manually; revisit lifecycle cleanup as part of auth hardening if needed.
 
 Verified during cleanup: Better Auth normalizes emails to lowercase at sign-up, so the case-sensitive `unique` constraint on `user.email` is sufficient for case-insensitive uniqueness. The API-key plugin's per-key rate limit (30 requests/minute) is enforced on `x-api-key` requests; the auth macro maps Better Auth `APIError`s to their real status codes, so limit exhaustion returns 429 rather than 500.
+
+Auth hardening (2026-12-21): the management API guard is API-key-only. `enableSessionForAPIKeys` is disabled so keys never mint sessions; `src/plugins/auth.ts` verifies `x-api-key` via `auth.api.verifyApiKey` and resolves the owner through `internalAdapter.findUserById`. Session cookies are rejected with 401 on `/api/v1/*` and remain valid only on `/api/auth/*`. `createAuthGuard` accepts `allowSessionAuth` for session-based consumers/tests. `trustedOrigins`, per-endpoint rate limits (including `/api-key/create`), and proxy-aware client-IP config (`TRUSTED_ORIGINS`, `TRUSTED_PROXIES`, `IP_ADDRESS_HEADERS` env vars) were added to `src/libs/auth.ts`.
 
 **Exit criteria:** The authentication changes are committed, tests pass, generated schema and migrations agree, and repository guidance no longer describes removed infrastructure.
 
