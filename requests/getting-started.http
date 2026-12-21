@@ -8,9 +8,11 @@
 POST {{baseUrl}}/api/auth/sign-up/email
 Content-Type: application/json
 Origin: {{baseUrl}}
-# TODO: Document the valid format of username
-#`^[a-zA-Z0-9_.]+$`
 
+# name     — display name shown to the user; free-form, not unique, never used to log in.
+# username — unique login handle for /sign-in/username: 3-30 chars matching
+#            ^[a-zA-Z0-9_.]+$, normalized to lowercase. Optional — omit it to
+#            create an account without one (username sign-in then won't work).
 {
   "name": "Faux Dev",
   "email": "{{email}}",

@@ -43,6 +43,42 @@ cookie. `username` is optional. Emails are normalized to lowercase;
 duplicates (case-insensitive) are rejected. Sign-up also signs you in.
 Rate limit: 3 sign-ups per minute per IP.
 
+Example response:
+
+```http
+HTTP/1.1 200 OK
+set-cookie: better-auth.session_token=AbCdEf123.<signature>; Max-Age=604800; Path=/; HttpOnly; SameSite=Lax
+content-type: application/json
+```
+
+```json
+{
+  "token": "AbCdEf123",
+  "user": {
+    "id": "psNK6SWxDIHcP7wxgDtqxSOJTaJzxGln",
+    "name": "Ada Lovelace",
+    "email": "ada@example.com",
+    "emailVerified": false,
+    "image": null,
+    "username": "ada",
+    "displayUsername": "ada",
+    "createdAt": "2026-12-21T14:03:14.897Z",
+    "updatedAt": "2026-12-21T14:03:14.897Z"
+  }
+}
+```
+
+Two token-like values appear here, and they are related but different:
+
+- `token` in the body is the **raw session token**.
+- The `better-auth.session_token` **cookie** carries that same token plus an
+  HMAC signature (`<token>.<signature>`), URL-encoded. The signature is what
+  Better Auth verifies — send the full cookie value back verbatim (e.g. via
+  `curl -c/-b` or the HTTP client files in `requests/`).
+
+`name` is the display name; `username` is the unique sign-in handle used by
+`/sign-in/username`. They are independent fields.
+
 ### 2. Sign in
 
 ```bash
@@ -59,7 +95,9 @@ curl -c cookies.txt -X POST http://localhost:3000/api/auth/sign-in/username \
   -d '{ "username": "ada", "password": "correct-horse-battery" }'
 ```
 
-Returns `200` and sets the session cookie. Check the session any time with
+Returns `200` with the same shape as sign-up — `token`, `user`, and the
+`better-auth.session_token` cookie — plus `redirect`/`url` fields when a
+`callbackURL` is supplied. Check the session any time with
 `GET /api/auth/get-session` (send the cookie). Rate limit: 3 attempts per 10
 seconds, including failures.
 
@@ -74,17 +112,39 @@ curl -b cookies.txt -X POST http://localhost:3000/api/auth/api-key/create \
   -d '{ "name": "my-cli" }'
 ```
 
-Response includes the full secret **once**:
+Response includes the full secret **once** — this is the only time `key`
+ever appears in full:
 
 ```json
 {
-  "id": "...",
+  "id": "s5jVIeaYD8bGDvESc2uCEuyjiVfKQTPL",
   "name": "my-cli",
-  "key": "fp_live_...",
   "prefix": "fp_live_",
-  "expiresAt": "..."
+  "key": "fp_live_DNOEXxviGTBOyOzUukkOPN...zcziMlmbfO",
+  "start": "fp_liv",
+  "referenceId": "PHsBrWzm7kz3IIXhq5VWzgZt3nON6k2K",
+  "configId": "default",
+  "enabled": true,
+  "expiresAt": "2027-03-21T19:28:34.252Z",
+  "createdAt": "2026-12-21T19:28:34.252Z",
+  "updatedAt": "2026-12-21T19:28:34.252Z",
+  "permissions": {},
+  "rateLimitEnabled": true,
+  "rateLimitTimeWindow": 60000,
+  "rateLimitMax": 30,
+  "requestCount": 0,
+  "refillInterval": null,
+  "refillAmount": null,
+  "lastRefillAt": null,
+  "remaining": null,
+  "lastRequest": null,
+  "metadata": null
 }
 ```
+
+The `key` value is what you send as `x-api-key` on `/api/v1/*` requests. List,
+get, update, and delete responses never include it again — if you lose it,
+delete the key and create a new one.
 
 Keys use the `fp_live_` prefix, expire after 90 days, and are rate-limited to
 30 requests/minute each. Store the `key` value — it is never returned again.
