@@ -1,0 +1,30 @@
+# Errors
+
+Management API errors (`/api/v1/*`) use a consistent envelope:
+
+```json
+{ "error": { "code": "workspace_slug_conflict", "message": "..." } }
+```
+
+`/api/auth/*` endpoints are Better Auth's own and return its error shapes, not
+this envelope.
+
+| Status | Code                      | Meaning                                                       |
+| ------ | ------------------------- | ------------------------------------------------------------- |
+| 400    | `invalid_request`         | Malformed request body                                        |
+| 401    | `unauthorized`            | Missing, invalid, disabled, or expired API key on `/api/v1/*` |
+| 404    | `not_found`               | Unknown route                                                 |
+| 404    | `workspace_not_found`     | Workspace missing or owned by someone else                    |
+| 409    | `workspace_slug_conflict` | Slug already taken                                            |
+| 422    | `validation_error`        | Request failed schema validation                              |
+| 429    | `rate_limited`            | Per-key API limit exceeded (30 req/min)                       |
+| 500    | `internal_server_error`   | Unexpected failure                                            |
+
+Notes:
+
+- A valid session cookie sent to `/api/v1/*` is rejected with
+  `401 unauthorized` — the management API accepts API keys only.
+- Ownership failures return `404` rather than `403` so resource existence is
+  not leaked across users.
+- Rate limits also apply to `/api/auth/*` (Better Auth's own responses);
+  see [Authentication](Authentication.md#common-failures).

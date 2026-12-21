@@ -1,0 +1,6 @@
+- [Home](Home.md)
+- [Quickstart](Quickstart.md)
+- [Authentication](Authentication.md)
+- [API Reference](API-Reference.md)
+- [Errors](Errors.md)
+- [Self-Hosting](Self-Hosting.md)

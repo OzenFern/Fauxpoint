@@ -23,5 +23,5 @@
     "noUncheckedSideEffectImports": true,
     "allowUnreachableCode": false
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "scripts"]
 }

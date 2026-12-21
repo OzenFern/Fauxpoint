@@ -1,0 +1,42 @@
+#!/usr/bin/env bun
+import { $ } from "bun";
+
+const scripts = [
+  { name: "OpenAPI docs", run: () => $`bun run openapi`.nothrow().quiet() },
+  { name: "Bun Verify", run: () => $`bun run verify`.nothrow().quiet() },
+  { name: "Tests", run: () => $`bun test`.nothrow().quiet() },
+];
+
+console.log("Running pre-push scripts in parallel...\n");
+
+const results = await Promise.all(
+  scripts.map(async (check) => {
+    const res = await check.run();
+    return { name: check.name, res };
+  }),
+);
+
+let failed = false;
+
+for (const { name, res } of results) {
+  if (res.exitCode === 0) {
+    console.log(`✅ ${name} passed`);
+  } else {
+    failed = true;
+    console.error(`❌ ${name} failed (exit code ${res.exitCode})`);
+
+    // Some tools write errors to stdout, others to stderr
+    const out = res.stdout.toString().trim();
+    const err = res.stderr.toString().trim();
+    if (out) console.error(out);
+    if (err) console.error(err);
+    console.error("");
+  }
+}
+
+if (failed) {
+  console.error("Push aborted.");
+  process.exit(1);
+}
+
+console.log("\nAll checks passed!");

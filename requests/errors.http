@@ -1,0 +1,91 @@
+# Fauxpoint — error cases
+#
+# Run requests/getting-started.http first so {{apiKey}} is set, and set
+# {{foreignWorkspaceId}} in http-client.private.env.json to a workspace ID
+# owned by a different user (expected 404, not 403 — ownership is hidden).
+
+### 1. Duplicate slug returns 409
+# Creates slug "taken-slug" on first run, then the identical request fails.
+POST {{baseUrl}}/api/v1/workspaces
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "name": "First",
+  "slug": "taken-slug"
+}
+
+> {%
+  client.test("first create succeeds", () => {
+    client.assert(
+      response.status === 201 || response.status === 409,
+      "Expected 201 or 409, got " + response.status
+    );
+  });
+%}
+
+### 2. Duplicate slug returns 409 (repeat of the request above)
+POST {{baseUrl}}/api/v1/workspaces
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "name": "Second",
+  "slug": "taken-slug"
+}
+
+> {%
+  client.test("duplicate slug returns 409", () => {
+    client.assert(response.status === 409, "Expected 409, got " + response.status);
+    client.assert(response.body.error.code === "workspace_slug_conflict", "Wrong error code");
+  });
+%}
+
+### 3. Another user's workspace returns 404
+GET {{baseUrl}}/api/v1/workspaces/{{foreignWorkspaceId}}
+x-api-key: {{apiKey}}
+
+> {%
+  client.test("foreign workspace returns 404", () => {
+    client.assert(response.status === 404, "Expected 404, got " + response.status);
+    client.assert(response.body.error.code === "workspace_not_found", "Wrong error code");
+  });
+%}
+
+### 4. Missing API key returns 401
+GET {{baseUrl}}/api/v1/workspaces
+
+> {%
+  client.test("missing key returns 401", () => {
+    client.assert(response.status === 401, "Expected 401, got " + response.status);
+    client.assert(response.body.error.code === "unauthorized", "Wrong error code");
+  });
+%}
+
+### 5. Invalid API key returns 401
+GET {{baseUrl}}/api/v1/workspaces
+x-api-key: fp_live_not_a_real_key
+
+> {%
+  client.test("invalid key returns 401", () => {
+    client.assert(response.status === 401, "Expected 401, got " + response.status);
+    client.assert(response.body.error.code === "unauthorized", "Wrong error code");
+  });
+%}
+
+### 6. Invalid body returns 422
+POST {{baseUrl}}/api/v1/workspaces
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "name": "Bad slug",
+  "slug": "INVALID SLUG!"
+}
+
+> {%
+  client.test("invalid body returns 422", () => {
+    client.assert(response.status === 422, "Expected 422, got " + response.status);
+    client.assert(response.body.error.code === "validation_error", "Wrong error code");
+  });
+%}

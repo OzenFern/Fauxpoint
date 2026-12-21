@@ -1,0 +1,174 @@
+# Fauxpoint — getting started
+#
+# Sign-up/sign-in store the session cookie, and
+# api-key/create stores the API key, both as client-global variables used by
+# the requests below.
+
+### 1. Sign up — creates an account and a session
+POST {{baseUrl}}/api/auth/sign-up/email
+Content-Type: application/json
+Origin: {{baseUrl}}
+# TODO: Document the valid format of username
+#`^[a-zA-Z0-9_.]+$`
+
+{
+  "name": "Faux Dev",
+  "email": "{{email}}",
+  "password": "{{password}}",
+  "username": "{{username}}"
+}
+
+> {%
+  client.test("sign-up returns 200", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+  });
+  const setCookies = response.headers.valuesOf("Set-Cookie") || [];
+  const session = setCookies.find((c) => c.startsWith("better-auth.session_token="));
+  if (session) {
+    client.global.set("sessionCookie", session.split(";")[0]);
+  }
+%}
+
+### 2. Sign in — existing account (skip if you just signed up)
+POST {{baseUrl}}/api/auth/sign-in/email
+Content-Type: application/json
+Origin: {{baseUrl}}
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+> {%
+  client.test("sign-in returns 200", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+  });
+  const setCookies = response.headers.valuesOf("Set-Cookie") || [];
+  const session = setCookies.find((c) => c.startsWith("better-auth.session_token="));
+  if (session) {
+    client.global.set("sessionCookie", session.split(";")[0]);
+  }
+%}
+
+### 3. Sign in with username — alternative to email sign-in
+POST {{baseUrl}}/api/auth/sign-in/username
+Content-Type: application/json
+Origin: {{baseUrl}}
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+> {%
+  client.test("username sign-in returns 200", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+  });
+  const setCookies = response.headers.valuesOf("Set-Cookie") || [];
+  const session = setCookies.find((c) => c.startsWith("better-auth.session_token="));
+  if (session) {
+    client.global.set("sessionCookie", session.split(";")[0]);
+  }
+%}
+
+### 4. Create an API key — the secret is shown only in this response
+POST {{baseUrl}}/api/auth/api-key/create
+Content-Type: application/json
+Origin: {{baseUrl}}
+Cookie: {{sessionCookie}}
+
+{
+  "name": "webstorm"
+}
+
+> {%
+  client.test("api key created", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+    client.assert(
+      typeof response.body.key === "string" && response.body.key.startsWith("fp_live_"),
+      "Response does not contain an fp_live_ key"
+    );
+  });
+  client.global.set("apiKey", response.body.key);
+%}
+
+### 5. Create a workspace
+POST {{baseUrl}}/api/v1/workspaces
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "name": "Fauxpoint workspace",
+  "slug": "fauxpoint-api-ws",
+  "accessMode": "private"
+}
+
+> {%
+  client.test("workspace created", () => {
+    client.assert(response.status === 201, "Expected 201, got " + response.status);
+  });
+  client.global.set("workspaceId", response.body.id);
+%}
+
+### 6. List workspaces
+GET {{baseUrl}}/api/v1/workspaces
+x-api-key: {{apiKey}}
+
+> {%
+  client.test("list returns 200", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+    client.assert(Array.isArray(response.body), "Expected an array of workspaces");
+  });
+%}
+
+### 7. Get a workspace
+GET {{baseUrl}}/api/v1/workspaces/{{workspaceId}}
+x-api-key: {{apiKey}}
+
+> {%
+  client.test("get returns 200", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+    client.assert(response.body.id === client.global.get("workspaceId"), "Wrong workspace returned");
+  });
+%}
+
+### 8. Update a workspace
+PATCH {{baseUrl}}/api/v1/workspaces/{{workspaceId}}
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "name": "My API (renamed)",
+  "accessMode": "public"
+}
+
+> {%
+  client.test("update returns 200", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+    client.assert(response.body.name === "My API (renamed)", "Name was not updated");
+  });
+%}
+
+### 9. Issue a runtime credential — secret is shown only in this response
+POST {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/runtime-credentials
+x-api-key: {{apiKey}}
+
+> {%
+  client.test("runtime credential issued", () => {
+    client.assert(response.status === 201, "Expected 201, got " + response.status);
+    client.assert(
+      typeof response.body.credential === "string" && response.body.credential.startsWith("fp_rt_"),
+      "Response does not contain an fp_rt_ credential"
+    );
+  });
+%}
+
+### 10. Delete the workspace
+DELETE {{baseUrl}}/api/v1/workspaces/{{workspaceId}}
+x-api-key: {{apiKey}}
+
+> {%
+  client.test("delete returns 204", () => {
+    client.assert(response.status === 204, "Expected 204, got " + response.status);
+  });
+%}

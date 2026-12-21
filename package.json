@@ -13,7 +13,8 @@
     "db:generate": "bunx --bun drizzle-kit generate",
     "db:migrate": "bunx --bun drizzle-kit migrate",
     "db:push": "bunx --bun drizzle-kit push",
-    "db:studio": "bunx --bun drizzle-kit studio"
+    "db:studio": "bunx --bun drizzle-kit studio",
+    "openapi": "bun scripts/openapi.ts"
   },
   "dependencies": {
     "@better-auth/api-key": "^1.7.29",
