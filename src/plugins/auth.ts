@@ -1,14 +1,63 @@
 import { Elysia } from "elysia";
 import { APIError } from "better-auth";
+import type { Session, User } from "better-auth";
 import type { ElysiaOpenAPIConfig } from "@elysia/openapi";
+import { AppError } from "@/libs/errors.ts";
 import { auth } from "../libs/auth";
 
-export function createAuthGuard(authInstance: typeof auth) {
+type AuthContext = { user: User; session: Session | null };
+
+// Both guard modes must return this exact shape: Elysia merges union return
+// types into optional context properties, which breaks route typing.
+const authContext = (user: User, session: Session | null): AuthContext => ({
+  user,
+  session,
+});
+
+export function createAuthGuard(
+  authInstance: typeof auth,
+  options: { allowSessionAuth?: boolean } = {},
+) {
+  const { allowSessionAuth = false } = options;
+
   return new Elysia({
     name: "auth-guard",
   }).macro({
     auth: {
       async derive({ status, request: { headers } }) {
+        if (!allowSessionAuth) {
+          // Management API requires an API key; session cookies are only
+          // valid on Better Auth's own /api/auth/* endpoints. The key is
+          // verified directly (no session is minted for API keys).
+          const key = headers.get("x-api-key");
+          if (!key) {
+            throw new AppError(401, "unauthorized", "Unauthorized");
+          }
+
+          const result = await authInstance.api.verifyApiKey({
+            body: { key },
+            headers,
+          });
+
+          if (!result.valid || !result.key) {
+            const code = result.error?.code;
+            if (code === "RATE_LIMITED" || code === "USAGE_EXCEEDED") {
+              throw new AppError(429, "rate_limited", "Rate limit exceeded");
+            }
+            throw new AppError(401, "unauthorized", "Unauthorized");
+          }
+
+          const context = await authInstance.$context;
+          const user = await context.internalAdapter.findUserById(
+            result.key.referenceId,
+          );
+          if (!user) {
+            throw new AppError(401, "unauthorized", "Unauthorized");
+          }
+
+          return authContext(user, null);
+        }
+
         let session;
         try {
           session = await authInstance.api.getSession({ headers });
@@ -20,13 +69,10 @@ export function createAuthGuard(authInstance: typeof auth) {
         }
 
         if (!session) {
-          return status(401, "Unauthorized");
+          throw new AppError(401, "unauthorized", "Unauthorized");
         }
 
-        return {
-          user: session.user,
-          session: session.session,
-        };
+        return authContext(session.user, session.session);
       },
     },
   });
@@ -36,6 +82,7 @@ const allowedPaths = new Set([
   // Authentication
   "/sign-in/email",
   "/sign-up/email",
+  "/sign-in/username",
 
   // API key management
   "/api-key/create",

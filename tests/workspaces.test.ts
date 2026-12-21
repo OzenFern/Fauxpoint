@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { like } from "drizzle-orm";
+import { inArray, like } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { testUtils } from "better-auth/plugins";
 import type { TestHelpers } from "better-auth/plugins";
@@ -7,7 +7,10 @@ import { createAuth } from "@/libs/auth.ts";
 import { errorHandler } from "@/plugins/error-handler.ts";
 import workspaces from "@/routes/workspaces/index.ts";
 import { db } from "@db/index.ts";
-import { user as userTable } from "@db/schema/auth-schema.ts";
+import {
+  apikey as apikeyTable,
+  user as userTable,
+} from "@db/schema/auth-schema.ts";
 
 const BASE_URL = "http://localhost";
 const RUN_ID = `ws-${crypto.randomUUID().slice(0, 8)}`;
@@ -26,7 +29,17 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // Workspace rows cascade-delete with their owning user.
+  // Workspace rows cascade-delete with their owning user; apikey rows do not.
+  const testUsers = await db
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(like(userTable.email, `${RUN_ID}-%`));
+  const userIds = testUsers.map((u) => u.id);
+  if (userIds.length > 0) {
+    await db
+      .delete(apikeyTable)
+      .where(inArray(apikeyTable.referenceId, userIds));
+  }
   await db.delete(userTable).where(like(userTable.email, `${RUN_ID}-%`));
 });
 
@@ -37,7 +50,14 @@ async function createUser(name: string) {
   });
   await test.saveUser(user);
   const { headers } = await test.login({ userId: user.id });
-  return { user, cookie: headers.get("cookie") ?? "" };
+  const created = await testAuth.api.createApiKey({
+    body: { name: `${name}-key`, userId: user.id },
+  });
+  return {
+    user,
+    apiKey: created.key,
+    cookie: headers.get("cookie") ?? "",
+  };
 }
 
 function api(
@@ -45,10 +65,14 @@ function api(
   options: {
     method?: string;
     body?: unknown;
+    apiKey?: string;
     cookie?: string;
   } = {},
 ) {
   const headers = new Headers({ "content-type": "application/json" });
+  if (options.apiKey) {
+    headers.set("x-api-key", options.apiKey);
+  }
   if (options.cookie) {
     headers.set("cookie", options.cookie);
   }
@@ -81,12 +105,20 @@ describe("workspaces", () => {
     expect(response.status).toBe(401);
   });
 
+  it("rejects session-cookie auth on the management API", async () => {
+    const { cookie } = await createUser("cookie-user");
+
+    const response = await api("/workspaces", { cookie });
+
+    expect(response.status).toBe(401);
+  });
+
   it("creates a workspace that defaults to private", async () => {
-    const { cookie } = await createUser("creator");
+    const { apiKey } = await createUser("creator");
 
     const response = await api("/workspaces", {
       method: "POST",
-      cookie,
+      apiKey,
       body: { name: "My Workspace", slug: slugFor("alpha") },
     });
 
@@ -102,19 +134,19 @@ describe("workspaces", () => {
   });
 
   it("rejects duplicate slugs", async () => {
-    const { cookie } = await createUser("slugger");
+    const { apiKey } = await createUser("slugger");
     const slug = slugFor("taken");
 
     const first = await api("/workspaces", {
       method: "POST",
-      cookie,
+      apiKey,
       body: { name: "First", slug },
     });
     expect(first.status).toBe(201);
 
     const second = await api("/workspaces", {
       method: "POST",
-      cookie,
+      apiKey,
       body: { name: "Second", slug },
     });
     expect(second.status).toBe(409);
@@ -130,50 +162,50 @@ describe("workspaces", () => {
 
     const created = await api("/workspaces", {
       method: "POST",
-      cookie: first.cookie,
+      apiKey: first.apiKey,
       body: { name: "A", slug },
     });
     expect(created.status).toBe(201);
 
     const conflict = await api("/workspaces", {
       method: "POST",
-      cookie: second.cookie,
+      apiKey: second.apiKey,
       body: { name: "B", slug },
     });
     expect(conflict.status).toBe(409);
   });
 
   it("rejects invalid slugs and access modes", async () => {
-    const { cookie } = await createUser("validator");
+    const { apiKey } = await createUser("validator");
 
     const badSlug = await api("/workspaces", {
       method: "POST",
-      cookie,
+      apiKey,
       body: { name: "Bad", slug: "Invalid Slug!" },
     });
     expect(badSlug.status).toBe(422);
 
     const badAccess = await api("/workspaces", {
       method: "POST",
-      cookie,
+      apiKey,
       body: { name: "Bad", slug: slugFor("valid-slug"), accessMode: "secret" },
     });
     expect(badAccess.status).toBe(422);
 
     const badUpdate = await api(`/workspaces/${crypto.randomUUID()}`, {
       method: "PATCH",
-      cookie,
+      apiKey,
       body: { accessMode: "secret" },
     });
     expect(badUpdate.status).toBe(422);
   });
 
   it("accepts an explicit access mode on create", async () => {
-    const { cookie } = await createUser("public-creator");
+    const { apiKey } = await createUser("public-creator");
 
     const response = await api("/workspaces", {
       method: "POST",
-      cookie,
+      apiKey,
       body: {
         name: "Public",
         slug: slugFor("public-ws"),
@@ -193,21 +225,21 @@ describe("workspaces", () => {
 
     await api("/workspaces", {
       method: "POST",
-      cookie: first.cookie,
+      apiKey: first.apiKey,
       body: { name: "A1", slug: slugFor("list-a1") },
     });
     await api("/workspaces", {
       method: "POST",
-      cookie: first.cookie,
+      apiKey: first.apiKey,
       body: { name: "A2", slug: slugFor("list-a2") },
     });
     await api("/workspaces", {
       method: "POST",
-      cookie: second.cookie,
+      apiKey: second.apiKey,
       body: { name: "B1", slug: slugFor("list-b1") },
     });
 
-    const response = await api("/workspaces", { cookie: first.cookie });
+    const response = await api("/workspaces", { apiKey: first.apiKey });
     expect(response.status).toBe(200);
 
     const body = (await response.json()) as WorkspaceBody[];
@@ -216,22 +248,22 @@ describe("workspaces", () => {
   });
 
   it("retrieves, updates, and deletes a workspace", async () => {
-    const { cookie } = await createUser("crud");
+    const { apiKey } = await createUser("crud");
 
     const created = await api("/workspaces", {
       method: "POST",
-      cookie,
+      apiKey,
       body: { name: "Crud", slug: slugFor("crud") },
     });
     const workspace = (await created.json()) as WorkspaceBody;
 
-    const fetched = await api(`/workspaces/${workspace.id}`, { cookie });
+    const fetched = await api(`/workspaces/${workspace.id}`, { apiKey });
     expect(fetched.status).toBe(200);
     expect(((await fetched.json()) as WorkspaceBody).name).toBe("Crud");
 
     const updated = await api(`/workspaces/${workspace.id}`, {
       method: "PATCH",
-      cookie,
+      apiKey,
       body: { name: "Renamed", accessMode: "public" },
     });
     expect(updated.status).toBe(200);
@@ -242,13 +274,13 @@ describe("workspaces", () => {
 
     const slugOnly = await api(`/workspaces/${workspace.id}`, {
       method: "PATCH",
-      cookie,
+      apiKey,
       body: { slug: slugFor("crud-renamed") },
     });
     expect(slugOnly.status).toBe(200);
 
     const afterSlugOnly = (await (
-      await api(`/workspaces/${workspace.id}`, { cookie })
+      await api(`/workspaces/${workspace.id}`, { apiKey })
     ).json()) as WorkspaceBody;
     expect(afterSlugOnly.name).toBe("Renamed");
     expect(afterSlugOnly.accessMode).toBe("public");
@@ -256,11 +288,11 @@ describe("workspaces", () => {
 
     const deleted = await api(`/workspaces/${workspace.id}`, {
       method: "DELETE",
-      cookie,
+      apiKey,
     });
     expect(deleted.status).toBe(204);
 
-    const gone = await api(`/workspaces/${workspace.id}`, { cookie });
+    const gone = await api(`/workspaces/${workspace.id}`, { apiKey });
     expect(gone.status).toBe(404);
   });
 
@@ -270,7 +302,7 @@ describe("workspaces", () => {
 
     const created = await api("/workspaces", {
       method: "POST",
-      cookie: owner.cookie,
+      apiKey: owner.apiKey,
       body: { name: "Secret", slug: slugFor("hidden") },
     });
     const workspace = (await created.json()) as WorkspaceBody;
@@ -283,7 +315,7 @@ describe("workspaces", () => {
     ] as const) {
       const response = await api(path, {
         method,
-        cookie: intruder.cookie,
+        apiKey: intruder.apiKey,
         body: method === "PATCH" ? { name: "pwned" } : undefined,
       });
       expect(response.status).toBe(404);
@@ -291,52 +323,52 @@ describe("workspaces", () => {
 
     // The workspace is untouched.
     const check = await api(`/workspaces/${workspace.id}`, {
-      cookie: owner.cookie,
+      apiKey: owner.apiKey,
     });
     expect(check.status).toBe(200);
     expect(((await check.json()) as WorkspaceBody).name).toBe("Secret");
   });
 
   it("returns 404 for unknown workspace ids", async () => {
-    const { cookie } = await createUser("missing");
+    const { apiKey } = await createUser("missing");
     const id = crypto.randomUUID();
 
-    expect((await api(`/workspaces/${id}`, { cookie })).status).toBe(404);
+    expect((await api(`/workspaces/${id}`, { apiKey })).status).toBe(404);
     expect(
       (
         await api(`/workspaces/${id}`, {
           method: "PATCH",
-          cookie,
+          apiKey,
           body: { name: "x" },
         })
       ).status,
     ).toBe(404);
     expect(
-      (await api(`/workspaces/${id}`, { method: "DELETE", cookie })).status,
+      (await api(`/workspaces/${id}`, { method: "DELETE", apiKey })).status,
     ).toBe(404);
     expect(
       (
         await api(`/workspaces/${id}/runtime-credentials`, {
           method: "POST",
-          cookie,
+          apiKey,
         })
       ).status,
     ).toBe(404);
   });
 
   it("issues a runtime credential once and rotates it", async () => {
-    const { cookie } = await createUser("credentialed");
+    const { apiKey } = await createUser("credentialed");
 
     const created = await api("/workspaces", {
       method: "POST",
-      cookie,
+      apiKey,
       body: { name: "Creds", slug: slugFor("creds") },
     });
     const workspace = (await created.json()) as WorkspaceBody;
 
     const first = await api(`/workspaces/${workspace.id}/runtime-credentials`, {
       method: "POST",
-      cookie,
+      apiKey,
     });
     expect(first.status).toBe(201);
 
@@ -344,7 +376,7 @@ describe("workspaces", () => {
     expect(firstBody.credential).toStartWith("fp_rt_");
     expect(Object.keys(firstBody)).toEqual(["credential"]);
 
-    const afterFirst = await api(`/workspaces/${workspace.id}`, { cookie });
+    const afterFirst = await api(`/workspaces/${workspace.id}`, { apiKey });
     expect(
       ((await afterFirst.json()) as WorkspaceBody).hasRuntimeCredential,
     ).toBe(true);
@@ -353,7 +385,7 @@ describe("workspaces", () => {
       `/workspaces/${workspace.id}/runtime-credentials`,
       {
         method: "POST",
-        cookie,
+        apiKey,
       },
     );
     const secondBody = (await second.json()) as { credential: string };

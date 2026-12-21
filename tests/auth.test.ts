@@ -13,6 +13,7 @@ import { Elysia } from "elysia";
 import { testUtils } from "better-auth/plugins";
 import type { TestHelpers } from "better-auth/plugins";
 import { createAuth } from "@/libs/auth.ts";
+import { errorHandler } from "@/plugins/error-handler.ts";
 import { createAuthGuard } from "@/plugins/auth.ts";
 import { db } from "@db/index.ts";
 import {
@@ -36,7 +37,20 @@ let now = Date.now();
 const testAuth = createAuth([testUtils()]);
 
 const app = new Elysia()
+  .onError(errorHandler)
   .use(createAuthGuard(testAuth))
+  .mount(testAuth.handler)
+  .get("/public", () => ({ message: "public" }))
+  .get("/whoami", { auth: true }, ({ user }) => ({
+    id: user.id,
+    email: user.email,
+  }));
+
+// Session-auth variant of the guard, for tests that exercise cookie sessions.
+// The default guard is API-key-only, matching the management API.
+const sessionApp = new Elysia()
+  .onError(errorHandler)
+  .use(createAuthGuard(testAuth, { allowSessionAuth: true }))
   .mount(testAuth.handler)
   .get("/public", () => ({ message: "public" }))
   .get("/whoami", { auth: true }, ({ user }) => ({
@@ -53,6 +67,7 @@ function request(
     authEndpoint?: boolean;
     headers?: Record<string, string>;
   } = {},
+  target: typeof app | typeof sessionApp = app,
 ) {
   const headers = new Headers(options.headers);
 
@@ -68,7 +83,7 @@ function request(
     headers.set("cookie", options.cookie);
   }
 
-  return app.handle(
+  return target.handle(
     new Request(
       `${BASE_URL}${options.authEndpoint ? "/api/auth" : ""}${path}`,
       {
@@ -116,6 +131,7 @@ let test: TestHelpers;
 beforeAll(async () => {
   spyOn(Date, "now").mockImplementation(() => now);
   spyOn(console, "warn").mockImplementation(() => {});
+  spyOn(console, "error").mockImplementation(() => {});
   const ctx = await testAuth.$context;
   test = (ctx as unknown as { test: TestHelpers }).test;
 });
@@ -292,7 +308,11 @@ describe("Better Auth", () => {
       const signOutResponse = await authPost("/sign-out", {}, cookie);
       expect(signOutResponse.status).toBe(200);
 
-      const protectedResponse = await request("/whoami", { cookie });
+      const protectedResponse = await request(
+        "/whoami",
+        { cookie },
+        sessionApp,
+      );
       expect(protectedResponse.status).toBe(401);
     });
   });
@@ -312,9 +332,22 @@ describe("Better Auth", () => {
     });
 
     it("rejects an invalid session cookie", async () => {
-      const response = await request("/whoami", {
-        cookie: "better-auth.session_token=invalid-token",
-      });
+      const response = await request(
+        "/whoami",
+        {
+          cookie: "better-auth.session_token=invalid-token",
+        },
+        sessionApp,
+      );
+
+      expect(response.status).toBe(401);
+    });
+
+    it("rejects a valid session cookie on the API-key-only guard", async () => {
+      const signUpResponse = await signUp("cookieless");
+      const cookie = sessionCookie(signUpResponse);
+
+      const response = await request("/whoami", { cookie });
 
       expect(response.status).toBe(401);
     });
@@ -323,7 +356,7 @@ describe("Better Auth", () => {
       const signUpResponse = await signUp("frank");
       const cookie = sessionCookie(signUpResponse);
 
-      const response = await request("/whoami", { cookie });
+      const response = await request("/whoami", { cookie }, sessionApp);
 
       expect(response.status).toBe(200);
 
@@ -341,8 +374,8 @@ describe("Better Auth", () => {
       const secondCookie = sessionCookie(await signUp("hank"));
 
       const [firstResponse, secondResponse] = await Promise.all([
-        request("/whoami", { cookie: firstCookie }),
-        request("/whoami", { cookie: secondCookie }),
+        request("/whoami", { cookie: firstCookie }, sessionApp),
+        request("/whoami", { cookie: secondCookie }, sessionApp),
       ]);
 
       expect(firstResponse.status).toBe(200);
@@ -392,13 +425,15 @@ describe("Better Auth", () => {
       expect(body.expiresAt).toBeTruthy();
     });
 
-    it("requires a name when creating a key", async () => {
+    it("creates a key without a name when none is provided", async () => {
       const { cookie } = await signUpWithKey("noname");
 
       const response = await authPost("/api-key/create", {}, cookie);
 
-      expect(response.status).toBeGreaterThanOrEqual(400);
-      expect(response.status).toBeLessThan(500);
+      expect(response.status).toBe(200);
+
+      const body = (await response.json()) as { key: string };
+      expect(body.key).toStartWith("fp_live_");
     });
 
     it("rejects key management without a session", async () => {

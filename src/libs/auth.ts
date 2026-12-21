@@ -6,6 +6,12 @@ import { openAPI, username } from "better-auth/plugins";
 import { db } from "@db/index.ts";
 import * as schema from "@/libs/db/schema/auth-schema.ts";
 
+const csvEnv = (name: string) =>
+  process.env[name]
+    ?.split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+
 export function createAuth(additionalPlugins: BetterAuthPlugin[] = []) {
   return betterAuth({
     appName: "Fauxpoint",
@@ -14,6 +20,16 @@ export function createAuth(additionalPlugins: BetterAuthPlugin[] = []) {
       schema,
     }),
     baseURL: process.env.BETTER_AUTH_URL,
+    trustedOrigins: [
+      process.env.BETTER_AUTH_URL,
+      ...(csvEnv("TRUSTED_ORIGINS") ?? []),
+    ].filter((origin): origin is string => Boolean(origin)),
+    advanced: {
+      ipAddress: {
+        ipAddressHeaders: csvEnv("IP_ADDRESS_HEADERS") ?? ["x-forwarded-for"],
+        trustedProxies: csvEnv("TRUSTED_PROXIES"),
+      },
+    },
     emailAndPassword: {
       enabled: true,
     },
@@ -24,6 +40,8 @@ export function createAuth(additionalPlugins: BetterAuthPlugin[] = []) {
       customRules: {
         "/sign-up/email": { window: 60, max: 3 },
         "/sign-in/email": { window: 10, max: 3 },
+        "/sign-in/username": { window: 10, max: 3 },
+        "/api-key/create": { window: 60, max: 10 },
       },
     },
     plugins: [
@@ -31,14 +49,14 @@ export function createAuth(additionalPlugins: BetterAuthPlugin[] = []) {
       apiKey({
         references: "user",
         defaultPrefix: "fp_live_",
-        requireName: true,
+        requireName: false,
         keyExpiration: {
           defaultExpiresIn: 60 * 60 * 24 * 90, // 90 days
         },
         permissions: {
           defaultPermissions: {},
         },
-        enableSessionForAPIKeys: true,
+        enableSessionForAPIKeys: false,
         rateLimit: {
           enabled: true,
           timeWindow: 1000 * 60, // 1 minute

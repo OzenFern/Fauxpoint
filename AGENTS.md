@@ -116,14 +116,14 @@ Do not implement an entire milestone in one unreviewable change. Finish, test, a
 - Better Auth's API Key plugin owns API-key creation, verification, storage, expiration, and configured per-key rate limiting.
 - Better Auth's built-in rate limiting protects the `/api/auth/*` endpoints. There is no separate HTTP rate-limit package; introduce one only if a concrete need is demonstrated.
 - Do not create a second API-key table or custom key hashing/verification flow.
-- The current API-key configuration uses the `fp_live_` prefix, a 90-day expiry, a 30-requests-per-minute per-key limit, and `enableSessionForAPIKeys`. Treat the actual configuration in `src/libs/auth.ts` as authoritative.
+- The current API-key configuration uses the `fp_live_` prefix, a 90-day expiry, and a 30-requests-per-minute per-key limit. `enableSessionForAPIKeys` is disabled: API keys never mint sessions. Treat the actual configuration in `src/libs/auth.ts` as authoritative.
 - Users manage their API keys through Better Auth's built-in `/api/auth/api-key/*` endpoints using their authenticated session. Do not build `/api/v1/api-keys` wrapper routes or any second management interface over the plugin.
 - Return the complete API-key secret only at creation time, if supported by the plugin's configured flow. Never return it from list, detail, or update operations.
 - Verify the exact Better Auth plugin API and endpoint behavior against the installed version before use. Do not guess method names or request payloads.
 
 ### Authorization and ownership
 
-- Management API requests are authenticated with a Better Auth API key.
+- Management API requests are authenticated with a Better Auth API key. Session cookies are not accepted on `/api/v1/*`; the auth guard verifies the `x-api-key` header via `auth.api.verifyApiKey` and resolves the owning user without creating a session.
 - Resolve the API key to its owning user and make that identity available to the request handler through a typed Elysia plugin or equivalent established project pattern.
 - Never accept a user ID from the request body as proof of identity.
 - Every workspace, mock, and log operation must enforce ownership through the authenticated user and parent-resource relationship.
