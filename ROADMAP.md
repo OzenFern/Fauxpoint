@@ -453,7 +453,7 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 - [x] Review authentication and authorization boundaries.
 - [x] Verify ownership checks on every management resource.
 - [x] Verify API-key expiration, revocation, and per-key rate limiting.
-- [ ] Add runtime rate limiting as a separate policy from management API key limits.
+- [x] Add runtime rate limiting as a separate policy from management API key limits.
 - [ ] Apply request-body size limits.
 - [x] Review CORS configuration.
 - [x] Review response-header validation.
@@ -507,7 +507,8 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 - Verified: `drizzle-kit migrate` applies cleanly to an empty database (all 8 tables created).
 - Verified: the committed `openapi.json` includes the logs endpoints; `requests/getting-started.http` now exercises the runtime URL and log listing end to end.
 - Reviewed: no CORS plugin is installed — `/api/v1/*` emits no CORS headers (server-to-server API); Better Auth endpoints are restricted via `trustedOrigins`. Production env vars are defined in `.env.example` and documented in `docs/Self-Hosting.md`, but there is no startup validation of them yet.
-- Outstanding: runtime rate limiting, request-body size limits, k6 load tests, graceful-shutdown verification (signal delivery could not be exercised from the Windows dev session — the handlers exist in `src/index.ts`), and all deployment-environment tasks (PostgreSQL backups, HTTPS/reverse proxy, monitoring, smoke tests, backup/recovery docs).
+- Runtime rate limiting: `elysia-rate-limit` mounted only on the runtime instance (`src/plugins/rate-limit.ts`), keyed by workspace slug + client IP, 300 req/min default (`RUNTIME_RATE_LIMIT_MAX` env override). In-memory per instance — not shared across replicas. 429 responses use the standard error envelope; rate-limited requests are not written to `request_logs`.
+- Outstanding: request-body size limits, k6 load tests, graceful-shutdown verification (signal delivery could not be exercised from the Windows dev session — the handlers exist in `src/index.ts`), and all deployment-environment tasks (PostgreSQL backups, HTTPS/reverse proxy, monitoring, smoke tests, backup/recovery docs).
 
 ---
 
