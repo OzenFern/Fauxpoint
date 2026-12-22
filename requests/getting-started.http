@@ -110,6 +110,7 @@ x-api-key: {{apiKey}}
     client.assert(response.status === 201, "Expected 201, got " + response.status);
   });
   client.global.set("workspaceId", response.body.id);
+  client.global.set("workspaceSlug", response.body.slug);
 %}
 
 ### 6. List workspaces
@@ -199,7 +200,30 @@ x-api-key: {{apiKey}}
   });
 %}
 
-### 12. Update a mock
+### 12. Call the runtime URL
+# The workspace is public after step 8, so no runtime credential is needed.
+GET {{baseUrl}}/m/{{workspaceSlug}}/hello/world
+
+> {%
+  client.test("runtime call returns the mock", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+    client.assert(response.body.message === "Hello from Fauxpoint", "Wrong mock body");
+  });
+%}
+
+### 13. List request logs
+GET {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/logs
+x-api-key: {{apiKey}}
+
+> {%
+  client.test("logs list returns 200", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+    client.assert(Array.isArray(response.body.logs), "Expected a logs array");
+    client.assert(response.body.logs.length >= 1, "Expected the runtime call to be logged");
+  });
+%}
+
+### 14. Update a mock
 PATCH {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/mocks/{{mockId}}
 Content-Type: application/json
 x-api-key: {{apiKey}}
@@ -217,7 +241,7 @@ x-api-key: {{apiKey}}
   });
 %}
 
-### 13. Delete the mock
+### 15. Delete the mock
 DELETE {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/mocks/{{mockId}}
 x-api-key: {{apiKey}}
 
@@ -227,7 +251,7 @@ x-api-key: {{apiKey}}
   });
 %}
 
-### 14. Delete the workspace
+### 16. Delete the workspace
 DELETE {{baseUrl}}/api/v1/workspaces/{{workspaceId}}
 x-api-key: {{apiKey}}
 

@@ -63,6 +63,8 @@ Full docs live in [`docs/`](docs/) (mirrored to the
 - [Authentication](docs/Authentication.md) — sessions, API keys, runtime credentials, common failures
 - [API Reference](docs/API-Reference.md) — OpenAPI spec (`openapi.json`)
 - [Mocks](docs/Mocks.md) — mock routes, response headers, and limits
+- [Runtime](docs/Runtime.md) — runtime URLs, matching, and access modes
+- [Logs](docs/Logs.md) — runtime request history
 - [Errors](docs/Errors.md) — error codes and envelope
 - [Self-Hosting](docs/Self-Hosting.md) — configuration and deployment
 

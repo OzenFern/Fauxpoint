@@ -17,6 +17,18 @@ GET https://api.fauxpoint.dev/m/my-workspace/users/123
 
 Backend-only MVP — no frontend, dashboard, or CLI.
 
+## Current limitations
+
+- Mock responses are static JSON only — no templating, scenarios, conditional
+  rules, or proxying (see [Mocks](Mocks.md)).
+- Workspaces are single-user; there is no team collaboration.
+- Runtime traffic has no dedicated rate limit yet (management API keys are
+  limited per-key by Better Auth).
+- Request logs have no automatic retention/expiry — they live until the
+  workspace is deleted (see [Logs](Logs.md)).
+- Test coverage is unit/integration via `bun test`; there are no browser
+  end-to-end tests or load tests yet.
+
 ## Get started
 
 - [Quickstart](Quickstart.md) — install, run, and make your first authenticated request.
