@@ -60,7 +60,7 @@ These decisions reflect the current project direction. Change them deliberately,
 | 6     | Mock endpoint management                   | Complete    |
 | 7     | Runtime mocking engine                     | Complete    |
 | 8     | Request logging                            | Complete    |
-| 9     | Hardening, documentation and MVP release   | Not started |
+| 9     | Hardening, documentation and MVP release   | In progress |
 
 The current repository snapshot reports 153 passing tests across twelve files and a clean `bun run verify`. Re-run the checks before relying on that status.
 
@@ -450,57 +450,64 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 
 ### Security and reliability
 
-- [ ] Review authentication and authorization boundaries.
-- [ ] Verify ownership checks on every management resource.
-- [ ] Verify API-key expiration, revocation, and per-key rate limiting.
+- [x] Review authentication and authorization boundaries.
+- [x] Verify ownership checks on every management resource.
+- [x] Verify API-key expiration, revocation, and per-key rate limiting.
 - [ ] Add runtime rate limiting as a separate policy from management API key limits.
 - [ ] Apply request-body size limits.
-- [ ] Review CORS configuration.
-- [ ] Review response-header validation.
-- [ ] Redact secrets from logs and errors.
-- [ ] Ensure error responses do not expose stack traces or SQL details.
-- [ ] Review database constraints, indexes, and transactions.
-- [ ] Review workspace deletion and child-resource cleanup behavior.
-- [ ] Test migration behavior from a clean database.
+- [x] Review CORS configuration.
+- [x] Review response-header validation.
+- [x] Redact secrets from logs and errors.
+- [x] Ensure error responses do not expose stack traces or SQL details.
+- [x] Review database constraints, indexes, and transactions.
+- [x] Review workspace deletion and child-resource cleanup behavior.
+- [x] Test migration behavior from a clean database.
 - [ ] Test graceful shutdown and resource cleanup.
-- [ ] Review production environment configuration.
+- [x] Review production environment configuration.
 
 ### Testing
 
-- [ ] Run the complete unit and integration test suite.
-- [ ] Add tests for any uncovered authorization boundaries.
-- [ ] Test all management CRUD endpoints.
-- [ ] Test runtime matching and access modes.
-- [ ] Test API-key revocation and rate limits.
-- [ ] Test database migration from an empty database.
+- [x] Run the complete unit and integration test suite.
+- [x] Add tests for any uncovered authorization boundaries.
+- [x] Test all management CRUD endpoints.
+- [x] Test runtime matching and access modes.
+- [x] Test API-key revocation and rate limits.
+- [x] Test database migration from an empty database.
 - [ ] Run load tests with k6.
-- [ ] Document any known limitations and test gaps.
+- [x] Document any known limitations and test gaps.
 
 ### API documentation
 
-- [ ] Ensure OpenAPI includes the Fauxpoint management endpoints.
-- [ ] Document Better Auth authentication routes and flows.
-- [ ] Document API-key creation and use.
-- [ ] Document workspace creation and access modes.
-- [ ] Document mock configuration and supported matching behavior.
-- [ ] Document runtime URLs and private workspace credentials.
-- [ ] Document request logs and pagination.
-- [ ] Document error response codes.
-- [ ] Include curl examples for common workflows.
+- [x] Ensure OpenAPI includes the Fauxpoint management endpoints.
+- [x] Document Better Auth authentication routes and flows.
+- [x] Document API-key creation and use.
+- [x] Document workspace creation and access modes.
+- [x] Document mock configuration and supported matching behavior.
+- [x] Document runtime URLs and private workspace credentials.
+- [x] Document request logs and pagination.
+- [x] Document error response codes.
+- [x] Include curl examples for common workflows.
 
 ### Deployment
 
 - [ ] Define production environment variables and validation.
 - [ ] Deploy PostgreSQL with backups.
-- [ ] Define a safe migration deployment procedure.
+- [x] Define a safe migration deployment procedure.
 - [ ] Configure HTTPS and reverse proxy behavior.
 - [ ] Configure production logging and monitoring.
-- [ ] Configure health checks.
+- [x] Configure health checks.
 - [ ] Verify graceful shutdown.
 - [ ] Run production smoke tests.
 - [ ] Document backup and recovery procedures.
 
 **Exit criteria:** The documented MVP can be deployed, configured, monitored, and consumed by an external application.
+
+### Status notes (2026-12-22)
+
+- Verified: `drizzle-kit migrate` applies cleanly to an empty database (all 8 tables created).
+- Verified: the committed `openapi.json` includes the logs endpoints; `requests/getting-started.http` now exercises the runtime URL and log listing end to end.
+- Reviewed: no CORS plugin is installed — `/api/v1/*` emits no CORS headers (server-to-server API); Better Auth endpoints are restricted via `trustedOrigins`. Production env vars are defined in `.env.example` and documented in `docs/Self-Hosting.md`, but there is no startup validation of them yet.
+- Outstanding: runtime rate limiting, request-body size limits, k6 load tests, graceful-shutdown verification (signal delivery could not be exercised from the Windows dev session — the handlers exist in `src/index.ts`), and all deployment-environment tasks (PostgreSQL backups, HTTPS/reverse proxy, monitoring, smoke tests, backup/recovery docs).
 
 ---
 
