@@ -1,6 +1,7 @@
 # Errors
 
-Management API errors (`/api/v1/*`) use a consistent envelope:
+Management API errors (`/api/v1/*`) and runtime errors (`/m/*`) use a
+consistent envelope:
 
 ```json
 { "error": { "code": "workspace_slug_conflict", "message": "..." } }
@@ -9,18 +10,18 @@ Management API errors (`/api/v1/*`) use a consistent envelope:
 `/api/auth/*` endpoints are Better Auth's own and return its error shapes, not
 this envelope.
 
-| Status | Code                      | Meaning                                                       |
-| ------ | ------------------------- | ------------------------------------------------------------- |
-| 400    | `invalid_request`         | Malformed request body                                        |
-| 401    | `unauthorized`            | Missing, invalid, disabled, or expired API key on `/api/v1/*` |
-| 404    | `not_found`               | Unknown route                                                 |
-| 404    | `workspace_not_found`     | Workspace missing or owned by someone else                    |
-| 404    | `mock_not_found`          | Mock missing in an owned workspace                            |
-| 409    | `workspace_slug_conflict` | Slug already taken                                            |
-| 409    | `mock_route_conflict`     | Mock method/path pair already exists in the workspace         |
-| 422    | `validation_error`        | Request failed schema validation                              |
-| 429    | `rate_limited`            | Per-key API limit exceeded (30 req/min)                       |
-| 500    | `internal_server_error`   | Unexpected failure                                            |
+| Status | Code                      | Meaning                                                                                 |
+| ------ | ------------------------- | --------------------------------------------------------------------------------------- |
+| 400    | `invalid_request`         | Malformed request body                                                                  |
+| 401    | `unauthorized`            | Missing/invalid API key on `/api/v1/*`, or missing/invalid runtime credential on `/m/*` |
+| 404    | `not_found`               | Unknown route                                                                           |
+| 404    | `workspace_not_found`     | Workspace missing or owned by someone else                                              |
+| 404    | `mock_not_found`          | Mock missing in an owned workspace, or no enabled mock matches a runtime request        |
+| 409    | `workspace_slug_conflict` | Slug already taken                                                                      |
+| 409    | `mock_route_conflict`     | Mock method/path pair already exists in the workspace                                   |
+| 422    | `validation_error`        | Request failed schema validation                                                        |
+| 429    | `rate_limited`            | Per-key API limit exceeded (30 req/min)                                                 |
+| 500    | `internal_server_error`   | Unexpected failure                                                                      |
 
 Notes:
 

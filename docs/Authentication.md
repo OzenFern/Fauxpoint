@@ -6,7 +6,7 @@ Fauxpoint uses three distinct credentials. Do not mix them up:
 | ------------------ | ---------- | --------------------------------------- | ------------------------------- |
 | Session cookie     | —          | `/api/auth/*` endpoints (sign-in, keys) | Better Auth sign-up/sign-in     |
 | API key            | `fp_live_` | `/api/v1/*` management API              | `POST /api/auth/api-key/create` |
-| Runtime credential | `fp_rt_`   | Runtime mock URLs (planned)             | `POST .../runtime-credentials`  |
+| Runtime credential | `fp_rt_`   | Runtime mock URLs (`/m/*`)              | `POST .../runtime-credentials`  |
 
 Rules that matter:
 
@@ -17,7 +17,8 @@ Rules that matter:
 - API keys never mint sessions, and their secrets are shown **once**, at
   creation.
 - Runtime credentials are per-workspace, separate from API keys, and their
-  secrets are shown only when issued or rotated.
+  secrets are shown only when issued or rotated. They are sent on runtime
+  requests as the `x-runtime-key` header — see [Runtime](Runtime.md).
 
 ## How it works underneath (raw HTTP)
 
@@ -169,8 +170,8 @@ curl http://localhost:3000/api/v1/workspaces \
 
 ### 5. Runtime credentials
 
-Private workspaces require a runtime credential once the runtime engine ships.
-You can already issue/rotate one:
+Private workspaces require a runtime credential on runtime requests
+(`x-runtime-key` header). You can issue/rotate one:
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/workspaces/<workspace-id>/runtime-credentials \
@@ -180,7 +181,9 @@ curl -X POST http://localhost:3000/api/v1/workspaces/<workspace-id>/runtime-cred
 
 The `fp_rt_...` secret is returned **only in this response**; only its hash is
 stored. Calling again rotates the credential. `hasRuntimeCredential` in
-workspace responses tells you whether one exists.
+workspace responses tells you whether one exists. Send the secret as
+`x-runtime-key` on `GET /m/<slug>/...` requests — never as `x-api-key`, and
+management API keys are not accepted as runtime credentials.
 
 ## Common failures
 

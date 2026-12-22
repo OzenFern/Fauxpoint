@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import health from "@/routes/health";
 import mocks from "@/routes/mocks";
+import runtime from "@/routes/runtime";
 import workspaces from "@/routes/workspaces";
 import { OpenAPI } from "@/plugins/auth.ts";
 import { auth } from "@/libs/auth.ts";
@@ -38,6 +39,7 @@ const app = new Elysia()
   )
   .use(health)
   .mount(auth.handler)
+  .use(runtime)
   .group("/api/v1", (api) => api.use(workspaces).use(mocks));
 
 export default app;

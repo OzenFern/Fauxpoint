@@ -5,7 +5,7 @@ export const MAX_HEADER_NAME_LENGTH = 128;
 export const MAX_HEADER_VALUE_LENGTH = 8192;
 
 const STATIC_PATH_SEGMENT_PATTERN = /^[A-Za-z0-9\-._~!$&'()+,;=@%]+$/;
-const PARAM_PATH_SEGMENT_PATTERN = /^:([A-Za-z_][A-Za-z0-9_]*)$/;
+export const PARAM_PATH_SEGMENT_PATTERN = /^:([A-Za-z_][A-Za-z0-9_]*)$/;
 const PARAM_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const HEADER_VALUE_PATTERN = /^[\t\x20-\x7e]*$/;

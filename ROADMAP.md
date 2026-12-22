@@ -3,7 +3,7 @@
 > An implementation-focused roadmap for the Fauxpoint MVP. This document is both a progress tracker and a step-by-step guide for contributors.
 >
 > **Last reviewed:** 2026-12-22
-> **Current position:** Mock endpoint management is implemented and tested (110 passing tests). Phase 6 is complete. Phase 7 is next.
+> **Current position:** The runtime mocking engine is implemented and tested (138 passing tests). Phase 7 is complete. Phase 8 is next.
 
 ## Product direction
 
@@ -58,11 +58,11 @@ These decisions reflect the current project direction. Change them deliberately,
 | 4     | Fauxpoint API-key management routes        | Removed     |
 | 5     | Workspace management                       | Complete    |
 | 6     | Mock endpoint management                   | Complete    |
-| 7     | Runtime mocking engine                     | Not started |
+| 7     | Runtime mocking engine                     | Complete    |
 | 8     | Request logging                            | Not started |
 | 9     | Hardening, documentation and MVP release   | Not started |
 
-The current repository snapshot reports 110 passing tests across nine files and a clean `bun run verify`. Re-run the checks before relying on that status.
+The current repository snapshot reports 138 passing tests across eleven files and a clean `bun run verify`. Re-run the checks before relying on that status.
 
 ---
 
@@ -327,21 +327,21 @@ Management API keys must not be accepted as runtime credentials.
 
 ### Implementation steps
 
-- [ ] Create a dedicated runtime feature.
-- [ ] Define runtime request/response contracts.
-- [ ] Implement workspace lookup by slug.
-- [ ] Implement private workspace credential verification.
-- [ ] Implement public workspace access.
-- [ ] Implement request method/path extraction.
-- [ ] Implement exact path matching.
-- [ ] Implement dynamic route parameters.
-- [ ] Define and test static-route precedence over dynamic routes.
-- [ ] Ensure matching is scoped to the resolved workspace.
-- [ ] Ignore disabled mocks.
-- [ ] Apply configured delay safely.
-- [ ] Construct the HTTP response from configured status, headers, and JSON body.
-- [ ] Define behavior for unknown workspace, unauthorized request, and unmatched mock.
-- [ ] Add runtime unit and integration tests.
+- [x] Create a dedicated runtime feature.
+- [x] Define runtime request/response contracts.
+- [x] Implement workspace lookup by slug.
+- [x] Implement private workspace credential verification.
+- [x] Implement public workspace access.
+- [x] Implement request method/path extraction.
+- [x] Implement exact path matching.
+- [x] Implement dynamic route parameters.
+- [x] Define and test static-route precedence over dynamic routes.
+- [x] Ensure matching is scoped to the resolved workspace.
+- [x] Ignore disabled mocks.
+- [x] Apply configured delay safely.
+- [x] Construct the HTTP response from configured status, headers, and JSON body.
+- [x] Define behavior for unknown workspace, unauthorized request, and unmatched mock.
+- [x] Add runtime unit and integration tests.
 
 ### Suggested runtime module layout
 
@@ -358,20 +358,29 @@ Keep `matcher.ts` independent of Elysia and Drizzle. It should be possible to te
 
 ### Tests and acceptance criteria
 
-- [ ] Exact path matching works.
-- [ ] Dynamic path parameters work.
-- [ ] Static routes take precedence over dynamic routes.
-- [ ] HTTP methods are matched correctly.
-- [ ] Matching never crosses workspace boundaries.
-- [ ] Disabled mocks are not served.
-- [ ] Unknown workspaces return the documented error.
-- [ ] Unmatched requests return the documented error.
-- [ ] Private workspaces reject missing and invalid runtime credentials.
-- [ ] Public workspaces accept requests without runtime credentials.
-- [ ] Management API keys are rejected as runtime credentials.
-- [ ] Configured status, headers, JSON body, and delay are respected.
+- [x] Exact path matching works.
+- [x] Dynamic path parameters work.
+- [x] Static routes take precedence over dynamic routes.
+- [x] HTTP methods are matched correctly.
+- [x] Matching never crosses workspace boundaries.
+- [x] Disabled mocks are not served.
+- [x] Unknown workspaces return the documented error.
+- [x] Unmatched requests return the documented error.
+- [x] Private workspaces reject missing and invalid runtime credentials.
+- [x] Public workspaces accept requests without runtime credentials.
+- [x] Management API keys are rejected as runtime credentials.
+- [x] Configured status, headers, JSON body, and delay are respected.
 
 **Exit criteria:** A consuming application can call a workspace runtime URL and receive its configured mock response under the correct access policy.
+
+### Implementation notes
+
+- Runtime URLs are `ANY /m/:workspaceSlug` and `ANY /m/:workspaceSlug/*`; the path after the slug is the mock-relative path (`""` maps to `/`). Only the URL pathname is matched — query strings are ignored. `normalizeRequestPath` ensures a leading slash, collapses repeated slashes, and drops the trailing slash before matching.
+- Runtime credentials are sent in the `x-runtime-key` header. Verification hashes the presented value with SHA-256 and compares digests in constant time; the stored hash format is identical to the one produced by the workspace service.
+- Error contract: unknown slug → `404 workspace_not_found` (checked before credentials, so private workspaces do not leak existence); private workspace with missing/invalid credential → `401 unauthorized`; no enabled mock match → `404 mock_not_found`.
+- `matcher.ts` is pure and Elysia/Drizzle-free. Precedence: the route with the fewest `:param` segments wins (equivalent to "most static segments" since all candidates have equal segment counts); path string order breaks remaining ties deterministically.
+- Responses are built as raw `Response` objects: configured headers are applied, `content-type: application/json` is added when absent, the body is `JSON.stringify`ed, and `204`/`205`/`304` statuses are sent with an empty body. Configured status codes below 200 cannot be represented by the Fetch `Response` API and surface as `500 internal_server_error`.
+- Runtime routes live outside `/api/v1` and carry no auth guard; they are documented under the "Runtime" tag in the OpenAPI output.
 
 ---
 
