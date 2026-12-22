@@ -10,7 +10,8 @@ GET https://api.fauxpoint.dev/m/my-workspace/users/123
 
 - **Management API** (`/api/v1/*`) — workspaces and mock endpoints today;
   request logs are planned. Authenticated with an API key.
-- **Runtime API** — workspace-scoped mock URLs. Planned.
+- **Runtime API** (`/m/*`) — workspace-scoped mock URLs; public workspaces are
+  open, private workspaces require a runtime credential.
 - **Auth API** (`/api/auth/*`) — sign-up, sign-in, and API-key management,
   provided by Better Auth.
 
@@ -20,6 +21,8 @@ Backend-only MVP — no frontend, dashboard, or CLI.
 
 - [Quickstart](Quickstart.md) — install, run, and make your first authenticated request.
 - [Authentication](Authentication.md) — sessions, API keys, and runtime credentials.
+- [Mocks](Mocks.md) — configuring static mock responses.
+- [Runtime](Runtime.md) — calling mock URLs and access modes.
 - [API Reference](API-Reference.md) — OpenAPI spec and endpoint conventions.
 - [Errors](Errors.md) — error codes and response shapes.
 - [Self-Hosting](Self-Hosting.md) — configuration and deployment notes.

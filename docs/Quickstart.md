@@ -85,8 +85,31 @@ curl -X POST "http://localhost:3000/api/v1/workspaces/$WORKSPACE_ID/mocks" \
 ```
 
 The full field rules, path syntax, and header policy are documented in
-[Mocks](Mocks.md). Runtime URLs are served by the runtime engine in a later
-phase.
+[Mocks](Mocks.md).
+
+## 5. Call the runtime URL
+
+Every workspace is reachable at `/m/<slug>`. For a `public` workspace no
+credential is needed:
+
+```bash
+curl http://localhost:3000/m/my-api/users/42
+```
+
+For a `private` workspace (the default), issue a runtime credential and send
+it as `x-runtime-key`:
+
+```bash
+curl -X POST "http://localhost:3000/api/v1/workspaces/$WORKSPACE_ID/runtime-credentials" \
+  -H "x-api-key: fp_live_..."
+# → { "credential": "fp_rt_..." }  (shown only once)
+
+curl http://localhost:3000/m/my-api/users/42 \
+  -H "x-runtime-key: fp_rt_..."
+```
+
+Matching rules, access modes, and runtime errors are documented in
+[Runtime](Runtime.md).
 
 ## Next
 

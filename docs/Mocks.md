@@ -145,7 +145,7 @@ curl -X PATCH "http://localhost:3000/api/v1/workspaces/$WORKSPACE_ID/mocks/$MOCK
 ```
 
 Disabled mocks remain stored and are returned by the management API. The
-runtime engine will ignore them when serving requests.
+[runtime engine](Runtime.md) never serves them.
 
 ## Errors
 

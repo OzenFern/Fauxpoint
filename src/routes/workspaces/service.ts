@@ -6,6 +6,10 @@ import {
   workspaceNotFound,
   workspaceSlugConflict,
 } from "@/routes/workspaces/errors.ts";
+import {
+  generateRuntimeCredential,
+  hashRuntimeCredential,
+} from "@/libs/runtime-credentials.ts";
 import type {
   CreateWorkspaceBody,
   RuntimeCredentialResponse,
@@ -14,8 +18,6 @@ import type {
 } from "@/routes/workspaces/model.ts";
 
 type WorkspaceRow = typeof workspaces.$inferSelect;
-
-const RUNTIME_CREDENTIAL_PREFIX = "fp_rt_";
 
 const toWorkspaceResponse = (row: WorkspaceRow): WorkspaceResponse => ({
   id: row.id,
@@ -38,20 +40,6 @@ const findOwnedWorkspace = async (
     .limit(1);
 
   return row;
-};
-
-const generateRuntimeCredential = (): string => {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return `${RUNTIME_CREDENTIAL_PREFIX}${Buffer.from(bytes).toString("base64url")}`;
-};
-
-const hashRuntimeCredential = async (credential: string): Promise<string> => {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(credential),
-  );
-
-  return Buffer.from(digest).toString("hex");
 };
 
 export const createWorkspace = async (
@@ -154,7 +142,7 @@ export const rotateRuntimeCredential = async (
   }
 
   const credential = generateRuntimeCredential();
-  const runtimeKeyHash = await hashRuntimeCredential(credential);
+  const runtimeKeyHash = hashRuntimeCredential(credential);
 
   await db
     .update(workspaces)
