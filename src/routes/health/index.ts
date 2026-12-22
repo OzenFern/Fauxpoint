@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 import { checkReadiness, getLive } from "@/routes/health/service.ts";
 import { LiveResponse, ReadyResponse } from "@/routes/health/model.ts";
 
-const health = new Elysia({ prefix: "/health" })
+const health = new Elysia({ prefix: "/health", name: "health" })
   .guard({ schema: "merge", detail: { tags: ["Health"] } })
   .get(
     "/live",

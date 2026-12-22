@@ -15,7 +15,9 @@ this envelope.
 | 401    | `unauthorized`            | Missing, invalid, disabled, or expired API key on `/api/v1/*` |
 | 404    | `not_found`               | Unknown route                                                 |
 | 404    | `workspace_not_found`     | Workspace missing or owned by someone else                    |
+| 404    | `mock_not_found`          | Mock missing in an owned workspace                            |
 | 409    | `workspace_slug_conflict` | Slug already taken                                            |
+| 409    | `mock_route_conflict`     | Mock method/path pair already exists in the workspace         |
 | 422    | `validation_error`        | Request failed schema validation                              |
 | 429    | `rate_limited`            | Per-key API limit exceeded (30 req/min)                       |
 | 500    | `internal_server_error`   | Unexpected failure                                            |

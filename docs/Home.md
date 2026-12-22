@@ -8,8 +8,8 @@ responses through runtime URLs.
 GET https://api.fauxpoint.dev/m/my-workspace/users/123
 ```
 
-- **Management API** (`/api/v1/*`) — workspaces today; mocks and logs are
-  planned. Authenticated with an API key.
+- **Management API** (`/api/v1/*`) — workspaces and mock endpoints today;
+  request logs are planned. Authenticated with an API key.
 - **Runtime API** — workspace-scoped mock URLs. Planned.
 - **Auth API** (`/api/auth/*`) — sign-up, sign-in, and API-key management,
   provided by Better Auth.

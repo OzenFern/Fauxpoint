@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@db/index.ts";
+import { rethrowUniqueViolation } from "@db/errors.ts";
 import { workspaces } from "@db/schema/workspaces.ts";
 import {
   workspaceNotFound,
@@ -37,16 +38,6 @@ const findOwnedWorkspace = async (
     .limit(1);
 
   return row;
-};
-
-const isSlugTaken = async (slug: string): Promise<boolean> => {
-  const [row] = await db
-    .select({ id: workspaces.id })
-    .from(workspaces)
-    .where(eq(workspaces.slug, slug))
-    .limit(1);
-
-  return row !== undefined;
 };
 
 const generateRuntimeCredential = (): string => {
@@ -120,14 +111,6 @@ export const updateWorkspace = async (
     throw workspaceNotFound();
   }
 
-  if (
-    payload.slug !== undefined &&
-    payload.slug !== existing.slug &&
-    (await isSlugTaken(payload.slug))
-  ) {
-    throw workspaceSlugConflict();
-  }
-
   const [row] = await db
     .update(workspaces)
     .set({
@@ -137,7 +120,8 @@ export const updateWorkspace = async (
       updatedAt: new Date(),
     })
     .where(and(eq(workspaces.id, workspaceId), eq(workspaces.userId, userId)))
-    .returning();
+    .returning()
+    .catch(rethrowUniqueViolation(workspaceSlugConflict));
 
   if (!row) {
     throw workspaceNotFound();

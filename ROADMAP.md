@@ -2,8 +2,8 @@
 
 > An implementation-focused roadmap for the Fauxpoint MVP. This document is both a progress tracker and a step-by-step guide for contributors.
 >
-> **Last reviewed:** 2026-12-20  
-> **Current position:** Workspace management is implemented and tested (54 passing tests). Phase 5 is complete — the changeset is committed. Phase 6 is next.
+> **Last reviewed:** 2026-12-22
+> **Current position:** Mock endpoint management is implemented and tested (110 passing tests). Phase 6 is complete. Phase 7 is next.
 
 ## Product direction
 
@@ -57,12 +57,12 @@ These decisions reflect the current project direction. Change them deliberately,
 | 3     | Authentication and API-key plugin setup    | Complete    |
 | 4     | Fauxpoint API-key management routes        | Removed     |
 | 5     | Workspace management                       | Complete    |
-| 6     | Mock endpoint management                   | Not started |
+| 6     | Mock endpoint management                   | Complete    |
 | 7     | Runtime mocking engine                     | Not started |
 | 8     | Request logging                            | Not started |
 | 9     | Hardening, documentation and MVP release   | Not started |
 
-The current repository snapshot reports 63 passing tests across seven files and a clean `bun run verify`. Re-run the checks before relying on that status.
+The current repository snapshot reports 110 passing tests across nine files and a clean `bun run verify`. Re-run the checks before relying on that status.
 
 ---
 
@@ -244,21 +244,21 @@ The initial uniqueness rule is one mock per `(workspace_id, method, path)`. Revi
 
 ### Implementation steps
 
-- [ ] Confirm supported HTTP methods for the MVP.
-- [ ] Define the Drizzle schema, relations, constraints, and indexes.
-- [ ] Generate and inspect the migration.
-- [ ] Define TypeBox schemas for create, update, list, detail, and response contracts.
-- [ ] Validate paths and supported methods.
-- [ ] Validate status-code range.
-- [ ] Validate response headers and reject unsafe header names/values.
-- [ ] Validate JSON response body.
-- [ ] Validate delay bounds and prevent unreasonable delays.
-- [ ] Implement CRUD services.
-- [ ] Implement CRUD routes.
-- [ ] Enforce workspace ownership for every operation.
-- [ ] Handle duplicate method/path definitions.
-- [ ] Support enabling and disabling mocks.
-- [ ] Add unit and integration tests.
+- [x] Confirm supported HTTP methods for the MVP: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS`.
+- [x] Define the Drizzle schema, relations, constraints, and indexes.
+- [x] Generate and inspect the migration.
+- [x] Define TypeBox schemas for create, update, list, detail, and response contracts.
+- [x] Validate paths and supported methods.
+- [x] Validate status-code range.
+- [x] Validate response headers and reject unsafe header names/values.
+- [x] Validate JSON response body.
+- [x] Validate delay bounds and prevent unreasonable delays.
+- [x] Implement CRUD services.
+- [x] Implement CRUD routes.
+- [x] Enforce workspace ownership for every operation.
+- [x] Handle duplicate method/path definitions.
+- [x] Support enabling and disabling mocks.
+- [x] Add unit and integration tests.
 
 ### MVP boundaries
 
@@ -271,14 +271,21 @@ The initial uniqueness rule is one mock per `(workspace_id, method, path)`. Revi
 
 ### Tests and acceptance criteria
 
-- [ ] Full mock CRUD works.
-- [ ] Duplicate method/path definitions are rejected.
-- [ ] Invalid methods, paths, status codes, headers, bodies, and delays are rejected.
-- [ ] Disabled mocks remain stored but are not served by the runtime.
-- [ ] Users cannot access mocks belonging to another user's workspace.
-- [ ] Parent workspace ownership is checked for nested mock operations.
+- [x] Full mock CRUD works.
+- [x] Duplicate method/path definitions are rejected.
+- [x] Invalid methods, paths, status codes, headers, bodies, and delays are rejected.
+- [x] Disabled mocks remain stored and can be toggled through the management API; runtime exclusion is covered by Phase 7.
+- [x] Users cannot access mocks belonging to another user's workspace.
+- [x] Parent workspace ownership is checked for nested mock operations.
 
 **Exit criteria:** A user can configure and maintain static mock responses entirely through the management API.
+
+### Implementation notes
+
+- Mock paths are canonical workspace-relative paths (`/users/:userId`); dynamic parameters are whole `:name` segments and must be unique within a path.
+- Response headers are normalized to lowercase. Hop-by-hop, framing, and server-controlled headers are rejected; see `docs/Mocks.md` for the full policy.
+- `delayMs` is bounded to 0–5000 ms, and `statusCode` to 100–599.
+- `body` is any JSON value and is required on create; `PATCH` can set it to `null` explicitly.
 
 ---
 

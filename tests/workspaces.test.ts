@@ -1,91 +1,39 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { inArray, like } from "drizzle-orm";
 import { Elysia } from "elysia";
-import { testUtils } from "better-auth/plugins";
 import type { TestHelpers } from "better-auth/plugins";
-import { createAuth } from "@/libs/auth.ts";
 import { errorHandler } from "@/plugins/error-handler.ts";
 import workspaces from "@/routes/workspaces/index.ts";
-import { db } from "@db/index.ts";
 import {
-  apikey as apikeyTable,
-  user as userTable,
-} from "@db/schema/auth-schema.ts";
+  cleanupTestUsers,
+  createApiClient,
+  createRunId,
+  createTestAuth,
+  createTestUser,
+  getTestHelpers,
+} from "./helpers.ts";
 
-const BASE_URL = "http://localhost";
-const RUN_ID = `ws-${crypto.randomUUID().slice(0, 8)}`;
+const RUN_ID = createRunId("ws");
 
-const testAuth = createAuth([testUtils()]);
+const testAuth = createTestAuth();
 
 const app = new Elysia()
   .onError(errorHandler)
   .group("/api/v1", (api) => api.use(workspaces));
 
+const api = createApiClient(app);
+
 let test: TestHelpers;
 
 beforeAll(async () => {
-  const ctx = await testAuth.$context;
-  test = (ctx as unknown as { test: TestHelpers }).test;
+  test = await getTestHelpers(testAuth);
 });
 
 afterAll(async () => {
-  // Workspace rows cascade-delete with their owning user; apikey rows do not.
-  const testUsers = await db
-    .select({ id: userTable.id })
-    .from(userTable)
-    .where(like(userTable.email, `${RUN_ID}-%`));
-  const userIds = testUsers.map((u) => u.id);
-  if (userIds.length > 0) {
-    await db
-      .delete(apikeyTable)
-      .where(inArray(apikeyTable.referenceId, userIds));
-  }
-  await db.delete(userTable).where(like(userTable.email, `${RUN_ID}-%`));
+  await cleanupTestUsers(RUN_ID);
 });
 
-async function createUser(name: string) {
-  const user = test.createUser({
-    email: `${RUN_ID}-${name}@example.test`,
-    name,
-  });
-  await test.saveUser(user);
-  const { headers } = await test.login({ userId: user.id });
-  const created = await testAuth.api.createApiKey({
-    body: { name: `${name}-key`, userId: user.id },
-  });
-  return {
-    user,
-    apiKey: created.key,
-    cookie: headers.get("cookie") ?? "",
-  };
-}
-
-function api(
-  path: string,
-  options: {
-    method?: string;
-    body?: unknown;
-    apiKey?: string;
-    cookie?: string;
-  } = {},
-) {
-  const headers = new Headers({ "content-type": "application/json" });
-  if (options.apiKey) {
-    headers.set("x-api-key", options.apiKey);
-  }
-  if (options.cookie) {
-    headers.set("cookie", options.cookie);
-  }
-
-  return app.handle(
-    new Request(`${BASE_URL}/api/v1${path}`, {
-      method: options.method ?? "GET",
-      headers,
-      body:
-        options.body === undefined ? undefined : JSON.stringify(options.body),
-    }),
-  );
-}
+const createUser = (name: string) =>
+  createTestUser(testAuth, test, RUN_ID, name);
 
 const slugFor = (name: string) => `${name}-${RUN_ID}`.slice(0, 40);
 
@@ -173,6 +121,36 @@ describe("workspaces", () => {
       body: { name: "B", slug },
     });
     expect(conflict.status).toBe(409);
+  });
+
+  it("rejects updating a workspace to a taken slug", async () => {
+    const { apiKey } = await createUser("slug-update");
+    const takenSlug = slugFor("taken-update");
+
+    const first = await api("/workspaces", {
+      method: "POST",
+      apiKey,
+      body: { name: "First", slug: takenSlug },
+    });
+    expect(first.status).toBe(201);
+
+    const second = await api("/workspaces", {
+      method: "POST",
+      apiKey,
+      body: { name: "Second", slug: slugFor("free-update") },
+    });
+    expect(second.status).toBe(201);
+    const workspace = (await second.json()) as WorkspaceBody;
+
+    const conflict = await api(`/workspaces/${workspace.id}`, {
+      method: "PATCH",
+      apiKey,
+      body: { slug: takenSlug },
+    });
+    expect(conflict.status).toBe(409);
+    expect(
+      ((await conflict.json()) as { error: { code: string } }).error.code,
+    ).toBe("workspace_slug_conflict");
   });
 
   it("rejects invalid slugs and access modes", async () => {
