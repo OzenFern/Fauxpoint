@@ -1,0 +1,425 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e2cfb4e9-4fba-4fc1-90b1-0b1681588bf3",
+  "prevIds": ["4c94ec56-dd9e-4b33-92c8-e8adc1830201"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "request_logs"],
+      "writes": [
+        "s|tbl|public.request_logs",
+        "n|tbl|public.request_logs",
+        "e|tbl|public.request_logs",
+        "n|rel|public.request_logs",
+        "n|type|public.request_logs",
+        "n|rel|public.request_logs_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "request_logs",
+        "request_logs_workspace_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.request_logs_workspace_created_idx",
+        "n|idx|public.request_logs_workspace_created_idx",
+        "e|idx|public.request_logs_workspace_created_idx",
+        "n|rel|public.request_logs_workspace_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.request_logs",
+        "n|sch|public",
+        "n|col|public.request_logs.workspace_id",
+        "n|col|public.request_logs.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "request_logs",
+        "request_logs_workspace_method_idx"
+      ],
+      "writes": [
+        "s|idx|public.request_logs_workspace_method_idx",
+        "n|idx|public.request_logs_workspace_method_idx",
+        "e|idx|public.request_logs_workspace_method_idx",
+        "n|rel|public.request_logs_workspace_method_idx"
+      ],
+      "reads": [
+        "n|tbl|public.request_logs",
+        "n|sch|public",
+        "n|col|public.request_logs.workspace_id",
+        "n|col|public.request_logs.method"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "request_logs",
+        "request_logs_workspace_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.request_logs_workspace_status_idx",
+        "n|idx|public.request_logs_workspace_status_idx",
+        "e|idx|public.request_logs_workspace_status_idx",
+        "n|rel|public.request_logs_workspace_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.request_logs",
+        "n|sch|public",
+        "n|col|public.request_logs.workspace_id",
+        "n|col|public.request_logs.status_code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "request_logs"],
+      "writes": [
+        "s|fk|public.request_logs.request_logs_workspace_id_workspaces_id_fkey",
+        "n|fk|public.request_logs.request_logs_workspace_id_workspaces_id_fkey",
+        "e|fk|public.request_logs.request_logs_workspace_id_workspaces_id_fkey",
+        "n|con|public.request_logs.request_logs_workspace_id_workspaces_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.request_logs",
+        "n|sch|public",
+        "n|tbl|public.workspaces",
+        "n|sch|public",
+        "n|col|public.request_logs.workspace_id",
+        "n|col|public.workspaces.id",
+        "e|uniqueness|public.workspaces.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "request_logs"],
+      "writes": [
+        "s|fk|public.request_logs.request_logs_mock_id_mocks_id_fkey",
+        "n|fk|public.request_logs.request_logs_mock_id_mocks_id_fkey",
+        "e|fk|public.request_logs.request_logs_mock_id_mocks_id_fkey",
+        "n|con|public.request_logs.request_logs_mock_id_mocks_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.request_logs",
+        "n|sch|public",
+        "n|tbl|public.mocks",
+        "n|sch|public",
+        "n|col|public.request_logs.mock_id",
+        "n|col|public.mocks.id",
+        "e|uniqueness|public.mocks.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "request_logs",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "id",
+        "type": "bigserial",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "workspace_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "mock_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "method",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "status_code",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "response_time_ms",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_workspace_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_workspace_method_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "method",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_workspace_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "workspace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_workspace_id_workspaces_id_fkey",
+        "nameExplicit": false,
+        "columns": ["workspace_id"],
+        "schemaTo": "public",
+        "tableTo": "workspaces",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_mock_id_mocks_id_fkey",
+        "nameExplicit": false,
+        "columns": ["mock_id"],
+        "schemaTo": "public",
+        "tableTo": "mocks",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_status_code_check",
+        "value": "\"status_code\" BETWEEN 100 AND 599",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_response_time_ms_check",
+        "value": "\"response_time_ms\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "request_logs",
+        "name": "request_logs_path_check",
+        "value": "\"path\" LIKE '/%' AND position('?' in \"path\") = 0 AND position('#' in \"path\") = 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

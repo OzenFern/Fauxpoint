@@ -7,6 +7,8 @@ import {
   apikey as apikeyTable,
   user as userTable,
 } from "@db/schema/auth-schema.ts";
+import { mocks } from "@db/schema/mocks.ts";
+import { workspaces } from "@db/schema/workspaces.ts";
 
 export const TEST_BASE_URL = "http://localhost";
 
@@ -61,6 +63,51 @@ export const createTestUser = async (
     apiKey: created.key,
     cookie: headers.get("cookie") ?? "",
   };
+};
+
+export const createTestWorkspace = async (seed: {
+  userId: string;
+  name: string;
+  slug?: string;
+  accessMode?: "private" | "public";
+}) => {
+  const [workspace] = await db
+    .insert(workspaces)
+    .values({
+      userId: seed.userId,
+      name: seed.name,
+      slug:
+        seed.slug ??
+        `${seed.name}-${crypto.randomUUID().slice(0, 8)}`.slice(0, 48),
+      accessMode: seed.accessMode ?? "private",
+    })
+    .returning();
+
+  if (!workspace) throw new Error("Failed to create test workspace");
+  return workspace;
+};
+
+export const createTestMock = async (
+  workspaceId: string,
+  overrides: Partial<typeof mocks.$inferInsert> = {},
+) => {
+  const [mock] = await db
+    .insert(mocks)
+    .values({
+      workspaceId,
+      method: "GET",
+      path: `/test-mock-${crypto.randomUUID()}`,
+      statusCode: 200,
+      headers: {},
+      body: { ok: true },
+      delayMs: 0,
+      enabled: true,
+      ...overrides,
+    })
+    .returning();
+
+  if (!mock) throw new Error("Failed to create test mock");
+  return mock;
 };
 
 type ApiRequestOptions = {

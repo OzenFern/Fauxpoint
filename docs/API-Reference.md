@@ -4,7 +4,8 @@ The committed OpenAPI 3.1 spec lives at [`openapi.json`](../openapi.json) in
 the repository root.
 
 - **Committed spec:** Fauxpoint's own routes — `/health/*`, `/api/v1/*`
-  (workspaces and mocks), and the `/m/*` runtime catch-all. It **excludes
+  (workspaces, mocks, and request logs), and the `/m/*` runtime catch-all.
+  It **excludes
   Better Auth's `/api/auth/*` endpoints**; see [Authentication](Authentication.md)
   for those. Mock field rules and examples are in [Mocks](Mocks.md); runtime
   URLs, matching, and credentials are in [Runtime](Runtime.md).

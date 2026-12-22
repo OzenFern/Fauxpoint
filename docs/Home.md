@@ -8,8 +8,8 @@ responses through runtime URLs.
 GET https://api.fauxpoint.dev/m/my-workspace/users/123
 ```
 
-- **Management API** (`/api/v1/*`) — workspaces and mock endpoints today;
-  request logs are planned. Authenticated with an API key.
+- **Management API** (`/api/v1/*`) — workspaces, mock endpoints, and request
+  logs. Authenticated with an API key.
 - **Runtime API** (`/m/*`) — workspace-scoped mock URLs; public workspaces are
   open, private workspaces require a runtime credential.
 - **Auth API** (`/api/auth/*`) — sign-up, sign-in, and API-key management,
@@ -23,6 +23,7 @@ Backend-only MVP — no frontend, dashboard, or CLI.
 - [Authentication](Authentication.md) — sessions, API keys, and runtime credentials.
 - [Mocks](Mocks.md) — configuring static mock responses.
 - [Runtime](Runtime.md) — calling mock URLs and access modes.
+- [Logs](Logs.md) — inspecting runtime request history.
 - [API Reference](API-Reference.md) — OpenAPI spec and endpoint conventions.
 - [Errors](Errors.md) — error codes and response shapes.
 - [Self-Hosting](Self-Hosting.md) — configuration and deployment notes.

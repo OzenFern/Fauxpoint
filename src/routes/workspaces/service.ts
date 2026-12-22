@@ -42,6 +42,15 @@ const findOwnedWorkspace = async (
   return row;
 };
 
+// Shared ownership check for features nested under a workspace (mocks, logs).
+export const assertWorkspaceOwned = async (
+  userId: string,
+  workspaceId: string,
+): Promise<void> => {
+  const row = await findOwnedWorkspace(userId, workspaceId);
+  if (!row) throw workspaceNotFound();
+};
+
 export const createWorkspace = async (
   userId: string,
   payload: CreateWorkspaceBody,

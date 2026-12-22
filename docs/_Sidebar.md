@@ -4,5 +4,6 @@
 - [API Reference](API-Reference.md)
 - [Mocks](Mocks.md)
 - [Runtime](Runtime.md)
+- [Logs](Logs.md)
 - [Errors](Errors.md)
 - [Self-Hosting](Self-Hosting.md)

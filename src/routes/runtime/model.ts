@@ -14,3 +14,10 @@ export type RuntimeMock = {
   headers: Record<string, string>;
   body: unknown;
 };
+
+// Internal result of serveMock: the served response plus the identifiers
+// needed to attribute the request in request_logs.
+export type ServedMock = RuntimeMock & {
+  id: string;
+  workspaceId: string;
+};

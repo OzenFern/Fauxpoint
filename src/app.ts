@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 import health from "@/routes/health";
+import logs from "@/routes/logs";
 import mocks from "@/routes/mocks";
 import runtime from "@/routes/runtime";
 import workspaces from "@/routes/workspaces";
@@ -40,7 +41,7 @@ const app = new Elysia()
   .use(health)
   .mount(auth.handler)
   .use(runtime)
-  .group("/api/v1", (api) => api.use(workspaces).use(mocks));
+  .group("/api/v1", (api) => api.use(workspaces).use(mocks).use(logs));
 
 export default app;
 export type App = typeof app;
