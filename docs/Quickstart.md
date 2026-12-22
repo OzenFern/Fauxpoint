@@ -69,6 +69,25 @@ List, get, update, delete, and issue runtime credentials with the endpoints in
 [API Reference](API-Reference.md) — or keep going in
 [`requests/getting-started.http`](../requests/getting-started.http).
 
+## 4. Create a mock
+
+```bash
+curl -X POST "http://localhost:3000/api/v1/workspaces/$WORKSPACE_ID/mocks" \
+  -H "content-type: application/json" \
+  -H "x-api-key: fp_live_..." \
+  -d '{
+    "method": "GET",
+    "path": "/users/:userId",
+    "statusCode": 200,
+    "headers": { "Content-Type": "application/json" },
+    "body": { "id": "user_123", "name": "Ada" }
+  }'
+```
+
+The full field rules, path syntax, and header policy are documented in
+[Mocks](Mocks.md). Runtime URLs are served by the runtime engine in a later
+phase.
+
 ## Next
 
 - [Authentication](Authentication.md) — key lifecycle, rate limits, failure modes.

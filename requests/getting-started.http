@@ -165,7 +165,69 @@ x-api-key: {{apiKey}}
   });
 %}
 
-### 10. Delete the workspace
+### 10. Create a mock
+POST {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/mocks
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "method": "GET",
+  "path": "/hello/:name",
+  "statusCode": 200,
+  "headers": { "Content-Type": "application/json" },
+  "body": { "message": "Hello from Fauxpoint" },
+  "delayMs": 0,
+  "enabled": true
+}
+
+> {%
+  client.test("mock created", () => {
+    client.assert(response.status === 201, "Expected 201, got " + response.status);
+    client.assert(response.body.path === "/hello/:name", "Wrong mock path returned");
+  });
+  client.global.set("mockId", response.body.id);
+%}
+
+### 11. List mocks
+GET {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/mocks
+x-api-key: {{apiKey}}
+
+> {%
+  client.test("list mocks returns 200", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+    client.assert(Array.isArray(response.body), "Expected an array of mocks");
+  });
+%}
+
+### 12. Update a mock
+PATCH {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/mocks/{{mockId}}
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "statusCode": 201,
+  "enabled": false
+}
+
+> {%
+  client.test("mock updated", () => {
+    client.assert(response.status === 200, "Expected 200, got " + response.status);
+    client.assert(response.body.statusCode === 201, "Status code was not updated");
+    client.assert(response.body.enabled === false, "Mock was not disabled");
+  });
+%}
+
+### 13. Delete the mock
+DELETE {{baseUrl}}/api/v1/workspaces/{{workspaceId}}/mocks/{{mockId}}
+x-api-key: {{apiKey}}
+
+> {%
+  client.test("mock delete returns 204", () => {
+    client.assert(response.status === 204, "Expected 204, got " + response.status);
+  });
+%}
+
+### 14. Delete the workspace
 DELETE {{baseUrl}}/api/v1/workspaces/{{workspaceId}}
 x-api-key: {{apiKey}}
 

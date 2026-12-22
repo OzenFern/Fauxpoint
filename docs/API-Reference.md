@@ -4,8 +4,9 @@ The committed OpenAPI 3.1 spec lives at [`openapi.json`](../openapi.json) in
 the repository root.
 
 - **Committed spec:** Fauxpoint's own routes — `/health/*` and `/api/v1/*`
-  (workspaces). It **excludes Better Auth's `/api/auth/*` endpoints**; see
-  [Authentication](Authentication.md) for those.
+  (workspaces and mocks). It **excludes Better Auth's `/api/auth/*`
+  endpoints**; see [Authentication](Authentication.md) for those. Mock field
+  rules and examples are in [Mocks](Mocks.md).
 - **Live spec:** `http://localhost:3000/openapi/json` (Scalar UI at
   `/openapi`) additionally lists the `/api/auth/*` endpoints under a
   "Better Auth" tag. They are session-cookie based, so they carry no security

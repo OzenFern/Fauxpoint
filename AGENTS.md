@@ -84,10 +84,10 @@ For each feature, work in small vertical slices:
 6. Add thin Elysia route handlers.
 7. Add unit tests for isolated business logic and integration tests through the application.
 8. Run focused tests, then the full test suite and project checks.
-9. Update `ROADMAP.md` and relevant API documentation.
+9. Update `ROADMAP.md` and the relevant documentation. `docs/` is the source of truth for user-facing docs — update it whenever a route, feature, auth flow, or error contract is added or changed (the GitHub wiki is generated from it).
 10. Summarize changed files, tests run, migration impact, and any remaining work.
 
-Do not implement an entire milestone in one unreviewable change. Finish, test, and commit one coherent slice at a time.
+Do not implement an entire milestone in one unreviewable change. Finish and test one coherent slice at a time.
 
 ## API design conventions
 
@@ -222,8 +222,9 @@ Run `bun fmt` when formatting has changed or generated files have been updated.
 
 ## Documentation and commits
 
+- Do not stage or commit files. Leave all changes in the working tree for the project owner to review and commit manually. This includes `git add`, `git commit`, and `git push`.
 - Update `ROADMAP.md` when a milestone's status or implementation plan changes.
-- Update API documentation when public routes or response contracts change.
+- Update API documentation when public routes or response contracts change, and keep `docs/` in sync with the implementation (it feeds the GitHub wiki).
 - Keep documentation aligned with the actual implementation; do not mark work complete based only on code existing.
 - Use concise conventional commit messages, for example:
   - `feat(workspaces): add workspace CRUD`

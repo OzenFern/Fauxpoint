@@ -23,7 +23,7 @@ const apiKeySecurity = [{ "x-api-key": [] }];
 // Every /api/v1 route can fail auth (401) or request validation (422).
 const commonErrors = { 401: ErrorResponse, 422: ErrorResponse } as const;
 
-const workspaces = new Elysia({ prefix: "/workspaces" })
+const workspaces = new Elysia({ prefix: "/workspaces", name: "workspaces" })
   .use(authGuard)
   .guard({
     schema: "merge",
