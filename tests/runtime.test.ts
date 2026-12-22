@@ -390,4 +390,49 @@ describe("runtime", () => {
     );
     expect(query.status).toBe(200);
   });
+
+  it("rate limits runtime requests per workspace and client", async () => {
+    const { user } = await createUser("ratelimit");
+    const workspace = await createTestWorkspace({
+      userId: user.id,
+      name: "ratelimit-ws",
+      slug: `rl-${RUN_ID}`,
+      accessMode: "public",
+    });
+    const other = await createTestWorkspace({
+      userId: user.id,
+      name: "ratelimit-other",
+      slug: `rl-other-${RUN_ID}`,
+      accessMode: "public",
+    });
+
+    await createTestMock(workspace.id, { path: "/limited" });
+    await createTestMock(other.id, { path: "/limited" });
+
+    const previousMax = process.env.RUNTIME_RATE_LIMIT_MAX;
+    process.env.RUNTIME_RATE_LIMIT_MAX = "2";
+    try {
+      expect(
+        (await runtimeRequest(`/m/${workspace.slug}/limited`)).status,
+      ).toBe(200);
+      expect(
+        (await runtimeRequest(`/m/${workspace.slug}/limited`)).status,
+      ).toBe(200);
+
+      const limited = await runtimeRequest(`/m/${workspace.slug}/limited`);
+      expect(limited.status).toBe(429);
+      expect(await errorCode(limited)).toBe("rate_limited");
+
+      // The limit is keyed per workspace: another slug is unaffected.
+      expect((await runtimeRequest(`/m/${other.slug}/limited`)).status).toBe(
+        200,
+      );
+    } finally {
+      if (previousMax === undefined) {
+        delete process.env.RUNTIME_RATE_LIMIT_MAX;
+      } else {
+        process.env.RUNTIME_RATE_LIMIT_MAX = previousMax;
+      }
+    }
+  });
 });

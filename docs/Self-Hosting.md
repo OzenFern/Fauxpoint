@@ -9,16 +9,17 @@
 
 Copy `.env.example` to `.env` and fill in the values:
 
-| Variable             | Required | Purpose                                                                   |
-| -------------------- | -------- | ------------------------------------------------------------------------- |
-| `POSTGRES_URL`       | yes      | PostgreSQL connection string                                              |
-| `BETTER_AUTH_SECRET` | yes      | Session-signing secret — `openssl rand -base64 32`                        |
-| `BETTER_AUTH_URL`    | yes      | Public base URL; must match the `Origin` header on auth POSTs             |
-| `PORT` / `HOSTNAME`  | no       | Listen address (defaults `3000` / `0.0.0.0`)                              |
-| `TRUSTED_ORIGINS`    | no       | Extra browser origins allowed on `/api/auth/*` (comma-separated)          |
-| `IP_ADDRESS_HEADERS` | no       | Header carrying the client IP for rate limits (default `x-forwarded-for`) |
-| `TRUSTED_PROXIES`    | no       | Proxy IPs/CIDRs allowed to set that header                                |
-| `BASE_URL`           | no       | Base URL used by `bun run openapi` (defaults to `http://localhost:3000`)  |
+| Variable                 | Required | Purpose                                                                   |
+| ------------------------ | -------- | ------------------------------------------------------------------------- |
+| `POSTGRES_URL`           | yes      | PostgreSQL connection string                                              |
+| `BETTER_AUTH_SECRET`     | yes      | Session-signing secret — `openssl rand -base64 32`                        |
+| `BETTER_AUTH_URL`        | yes      | Public base URL; must match the `Origin` header on auth POSTs             |
+| `PORT` / `HOSTNAME`      | no       | Listen address (defaults `3000` / `0.0.0.0`)                              |
+| `TRUSTED_ORIGINS`        | no       | Extra browser origins allowed on `/api/auth/*` (comma-separated)          |
+| `IP_ADDRESS_HEADERS`     | no       | Header carrying the client IP for rate limits (default `x-forwarded-for`) |
+| `TRUSTED_PROXIES`        | no       | Proxy IPs/CIDRs allowed to set that header                                |
+| `BASE_URL`               | no       | Base URL used by `bun run openapi` (defaults to `http://localhost:3000`)  |
+| `RUNTIME_RATE_LIMIT_MAX` | no       | Max `/m/*` requests per minute per workspace + client IP (default 300)    |
 
 Never commit `.env` or real credentials.
 

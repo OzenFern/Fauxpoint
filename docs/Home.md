@@ -22,8 +22,8 @@ Backend-only MVP — no frontend, dashboard, or CLI.
 - Mock responses are static JSON only — no templating, scenarios, conditional
   rules, or proxying (see [Mocks](Mocks.md)).
 - Workspaces are single-user; there is no team collaboration.
-- Runtime traffic has no dedicated rate limit yet (management API keys are
-  limited per-key by Better Auth).
+- Runtime rate limiting is per server instance (in-memory) — it is not shared
+  across replicas.
 - Request logs have no automatic retention/expiry — they live until the
   workspace is deleted (see [Logs](Logs.md)).
 - Test coverage is unit/integration via `bun test`; there are no browser

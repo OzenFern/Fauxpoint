@@ -4,6 +4,7 @@ import { serveMock } from "@/routes/runtime/service.ts";
 import { RuntimeError } from "@/routes/runtime/errors.ts";
 import { RuntimeErrorResponse } from "@/routes/runtime/model.ts";
 import { recordRequestLog } from "@/routes/logs/service.ts";
+import { runtimeRateLimit } from "@/plugins/rate-limit.ts";
 
 type LogTarget = { workspaceId: string; mockId: string | null };
 
@@ -55,6 +56,7 @@ const handleRuntimeRequest = async ({
 };
 
 const runtime = new Elysia({ name: "runtime" })
+  .use(runtimeRateLimit)
   .guard({
     detail: { tags: ["Runtime"] },
     response: {

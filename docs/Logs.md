@@ -28,6 +28,8 @@ Not recorded:
 
 - Requests for unknown workspace slugs (`404 workspace_not_found`) — there is
   no workspace to attribute them to.
+- Requests rejected by the runtime rate limiter (`429`) — they are turned away
+  before mock matching.
 - Requests to `/api/v1/*` and `/api/auth/*` — only runtime traffic is logged.
 
 Log entries never contain credentials, authorization headers, or request

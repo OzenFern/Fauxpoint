@@ -91,6 +91,21 @@ The runtime returns the mock's configured values:
   string `"hi"` is sent as `"hi"` including quotes).
 - **Delay** — the configured `delayMs` is awaited before responding.
 
+## Rate limiting
+
+Runtime requests are rate limited per workspace slug and client IP: **300
+requests per minute** by default, adjustable with the
+`RUNTIME_RATE_LIMIT_MAX` environment variable. The limit is a fixed one-minute
+window and returns the standard error envelope:
+
+```json
+{ "error": { "code": "rate_limited", "message": "Rate limit exceeded" } }
+```
+
+Rate-limited requests are rejected before mock matching and are not recorded
+in request logs. The limit is in-memory per server instance — it is not
+shared across replicas.
+
 ## Request logs
 
 Every runtime request is recorded — served mocks, unmatched paths, and
