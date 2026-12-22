@@ -3,7 +3,7 @@
 > An implementation-focused roadmap for the Fauxpoint MVP. This document is both a progress tracker and a step-by-step guide for contributors.
 >
 > **Last reviewed:** 2026-12-22
-> **Current position:** The runtime mocking engine is implemented and tested (138 passing tests). Phase 7 is complete. Phase 8 is next.
+> **Current position:** The runtime mocking engine and request logging are implemented and tested (153 passing tests). Phases 7 and 8 are complete. Phase 9 is next.
 
 ## Product direction
 
@@ -59,10 +59,10 @@ These decisions reflect the current project direction. Change them deliberately,
 | 5     | Workspace management                       | Complete    |
 | 6     | Mock endpoint management                   | Complete    |
 | 7     | Runtime mocking engine                     | Complete    |
-| 8     | Request logging                            | Not started |
+| 8     | Request logging                            | Complete    |
 | 9     | Hardening, documentation and MVP release   | Not started |
 
-The current repository snapshot reports 138 passing tests across eleven files and a clean `bun run verify`. Re-run the checks before relying on that status.
+The current repository snapshot reports 153 passing tests across twelve files and a clean `bun run verify`. Re-run the checks before relying on that status.
 
 ---
 
@@ -416,21 +416,31 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 
 ### Implementation steps
 
-- [ ] Define the Drizzle schema and migration.
-- [ ] Decide which outcomes are logged, including unmatched and unauthorized runtime requests.
-- [ ] Implement request timing.
-- [ ] Record successful mock responses.
-- [ ] Record unmatched requests.
-- [ ] Record safe metadata for authentication failures.
-- [ ] Ensure logging never stores credentials or sensitive headers.
-- [ ] Add pagination.
-- [ ] Add filters for method, status, and date range.
-- [ ] Enforce workspace ownership on log reads.
-- [ ] Add indexes for common filters and ordering.
-- [ ] Define a retention/deletion strategy.
-- [ ] Add tests for logging, filtering, pagination, and ownership.
+- [x] Define the Drizzle schema and migration.
+- [x] Decide which outcomes are logged, including unmatched and unauthorized runtime requests.
+- [x] Implement request timing.
+- [x] Record successful mock responses.
+- [x] Record unmatched requests.
+- [x] Record safe metadata for authentication failures.
+- [x] Ensure logging never stores credentials or sensitive headers.
+- [x] Add pagination.
+- [x] Add filters for method, status, and date range.
+- [x] Enforce workspace ownership on log reads.
+- [x] Add indexes for common filters and ordering.
+- [x] Define a retention/deletion strategy.
+- [x] Add tests for logging, filtering, pagination, and ownership.
 
 **Exit criteria:** Workspace owners can inspect their request history without exposing secrets or another user's traffic.
+
+### Implementation notes
+
+- `request_logs.id` is a `bigserial` exposed to clients as a decimal string; it doubles as the pagination cursor (ids are monotonically increasing, so `id < cursor` pages backward in time).
+- Logged outcomes: served mocks (`mockId` set), unmatched requests (`404`, `mockId` null), unauthorized private-workspace requests (`401`, `mockId` null), and post-match server errors (`500`). Requests for unknown slugs are not logged — `request_logs.workspace_id` is required and there is no workspace to attribute them to. `/api/v1/*` and `/api/auth/*` traffic is not logged.
+- `RuntimeError` carries an optional `workspaceId` so the runtime route can attribute failures; `serveMock` returns the mock and workspace ids alongside the response contract.
+- Log inserts are best-effort: a failed insert is reported through the pino logger and never fails the runtime request.
+- List endpoint: `GET /api/v1/workspaces/:workspaceId/logs` returns `{ logs, nextCursor }` (newest first, default limit 50, max 200) with `method`, `status`, `from`, and `to` filters. `GET .../logs/:logId` returns one entry. Both live in `src/routes/logs/`.
+- Retention: no automatic expiry in the MVP. Entries cascade-delete with their workspace; deleting a mock sets `mockId` to null while keeping the entry.
+- Entries store only method, path, status, timing, and mock reference — never credentials, authorization headers, or bodies.
 
 ---
 

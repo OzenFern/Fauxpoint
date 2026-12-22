@@ -9,7 +9,7 @@ import {
   runtimeWorkspaceNotFound,
 } from "@/routes/runtime/errors.ts";
 import { matchMock } from "@/routes/runtime/matcher.ts";
-import type { RuntimeMock } from "@/routes/runtime/model.ts";
+import type { ServedMock } from "@/routes/runtime/model.ts";
 
 export type RuntimeRequest = {
   slug: string;
@@ -23,7 +23,7 @@ const delay = (ms: number) =>
 
 export const serveMock = async (
   request: RuntimeRequest,
-): Promise<RuntimeMock> => {
+): Promise<ServedMock> => {
   const [workspace] = await db
     .select({
       id: workspaces.id,
@@ -42,7 +42,7 @@ export const serveMock = async (
     workspace.accessMode === "private" &&
     !verifyRuntimeCredential(request.credential, workspace.runtimeKeyHash)
   ) {
-    throw runtimeUnauthorized();
+    throw runtimeUnauthorized(workspace.id);
   }
 
   const candidates = await db
@@ -60,7 +60,7 @@ export const serveMock = async (
 
   const match = matchMock(candidates, request.method, request.path);
   if (!match) {
-    throw runtimeMockNotFound();
+    throw runtimeMockNotFound(workspace.id);
   }
 
   const mock = match.route;
@@ -70,6 +70,8 @@ export const serveMock = async (
   }
 
   return {
+    id: mock.id,
+    workspaceId: workspace.id,
     statusCode: mock.statusCode,
     headers: mock.headers,
     body: mock.body,

@@ -1,9 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { Elysia } from "elysia";
 import type { TestHelpers } from "better-auth/plugins";
-import { db } from "@db/index.ts";
-import { mocks } from "@db/schema/mocks.ts";
-import { workspaces } from "@db/schema/workspaces.ts";
 import { errorHandler } from "@/plugins/error-handler.ts";
 import runtime from "@/routes/runtime/index.ts";
 import { rotateRuntimeCredential } from "@/routes/workspaces/service.ts";
@@ -11,7 +8,9 @@ import {
   cleanupTestUsers,
   createRunId,
   createTestAuth,
+  createTestMock,
   createTestUser,
+  createTestWorkspace,
   getTestHelpers,
   TEST_BASE_URL,
 } from "./helpers.ts";
@@ -35,53 +34,6 @@ afterAll(async () => {
 const createUser = (name: string) =>
   createTestUser(testAuth, test, RUN_ID, name);
 
-type WorkspaceSeed = {
-  userId: string;
-  name: string;
-  slug: string;
-  accessMode?: "private" | "public";
-};
-
-async function createWorkspace(seed: WorkspaceSeed) {
-  const [workspace] = await db
-    .insert(workspaces)
-    .values({
-      userId: seed.userId,
-      name: seed.name,
-      slug: seed.slug,
-      accessMode: seed.accessMode ?? "private",
-    })
-    .returning();
-
-  if (!workspace) throw new Error("Failed to create test workspace");
-  return workspace;
-}
-
-let mockCounter = 0;
-
-async function createMock(
-  workspaceId: string,
-  overrides: Partial<typeof mocks.$inferInsert> = {},
-) {
-  const [mock] = await db
-    .insert(mocks)
-    .values({
-      workspaceId,
-      method: "GET",
-      path: `/rt-${RUN_ID}-${mockCounter++}`,
-      statusCode: 200,
-      headers: {},
-      body: { ok: true },
-      delayMs: 0,
-      enabled: true,
-      ...overrides,
-    })
-    .returning();
-
-  if (!mock) throw new Error("Failed to create test mock");
-  return mock;
-}
-
 const runtimeRequest = (
   path: string,
   options: { method?: string; headers?: Record<string, string> } = {},
@@ -99,14 +51,14 @@ const errorCode = async (response: Response) =>
 describe("runtime", () => {
   it("serves a configured mock from a public workspace", async () => {
     const { user } = await createUser("public-owner");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "public-ws",
       slug: `pub-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/users/:userId",
       statusCode: 201,
       headers: { "content-type": "application/json", "x-mock": "yes" },
@@ -123,14 +75,14 @@ describe("runtime", () => {
 
   it("serves the root mock at /m/<slug> and /m/<slug>/", async () => {
     const { user } = await createUser("root-owner");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "root-ws",
       slug: `root-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, { path: "/", body: { root: true } });
+    await createTestMock(workspace.id, { path: "/", body: { root: true } });
 
     for (const path of [`/m/${workspace.slug}`, `/m/${workspace.slug}/`]) {
       const response = await runtimeRequest(path);
@@ -141,22 +93,22 @@ describe("runtime", () => {
 
   it("prefers static routes over dynamic routes and matches methods", async () => {
     const { user } = await createUser("precedence");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "precedence-ws",
       slug: `prec-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/users/:userId",
       body: { kind: "dynamic" },
     });
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/users/new",
       body: { kind: "static" },
     });
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       method: "POST",
       path: "/submit",
       body: { kind: "post" },
@@ -184,21 +136,21 @@ describe("runtime", () => {
 
   it("scopes matching to the resolved workspace", async () => {
     const { user } = await createUser("scoped");
-    const first = await createWorkspace({
+    const first = await createTestWorkspace({
       userId: user.id,
       name: "scope-a",
       slug: `scope-a-${RUN_ID}`,
       accessMode: "public",
     });
-    const second = await createWorkspace({
+    const second = await createTestWorkspace({
       userId: user.id,
       name: "scope-b",
       slug: `scope-b-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(first.id, { path: "/same", body: { ws: "a" } });
-    await createMock(second.id, { path: "/same", body: { ws: "b" } });
+    await createTestMock(first.id, { path: "/same", body: { ws: "a" } });
+    await createTestMock(second.id, { path: "/same", body: { ws: "b" } });
 
     const responseA = await runtimeRequest(`/m/${first.slug}/same`);
     const responseB = await runtimeRequest(`/m/${second.slug}/same`);
@@ -209,14 +161,14 @@ describe("runtime", () => {
 
   it("ignores disabled mocks", async () => {
     const { user } = await createUser("disabled");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "disabled-ws",
       slug: `disabled-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/off",
       enabled: false,
       body: { served: true },
@@ -235,14 +187,14 @@ describe("runtime", () => {
 
   it("returns mock_not_found for unmatched paths", async () => {
     const { user } = await createUser("unmatched");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "unmatched-ws",
       slug: `unmatched-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, { path: "/exists" });
+    await createTestMock(workspace.id, { path: "/exists" });
 
     const response = await runtimeRequest(`/m/${workspace.slug}/missing`);
     expect(response.status).toBe(404);
@@ -251,14 +203,14 @@ describe("runtime", () => {
 
   it("rejects private workspaces without a runtime credential", async () => {
     const { user } = await createUser("private-owner");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "private-ws",
       slug: `private-${RUN_ID}`,
     });
     await rotateRuntimeCredential(user.id, workspace.id);
 
-    await createMock(workspace.id, { path: "/secret", body: { ok: 1 } });
+    await createTestMock(workspace.id, { path: "/secret", body: { ok: 1 } });
 
     const missing = await runtimeRequest(`/m/${workspace.slug}/secret`);
     expect(missing.status).toBe(401);
@@ -272,14 +224,14 @@ describe("runtime", () => {
 
   it("rejects management API keys as runtime credentials", async () => {
     const { user, apiKey } = await createUser("key-confusion");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "key-confusion-ws",
       slug: `keyconf-${RUN_ID}`,
     });
     await rotateRuntimeCredential(user.id, workspace.id);
 
-    await createMock(workspace.id, { path: "/data" });
+    await createTestMock(workspace.id, { path: "/data" });
 
     const response = await runtimeRequest(`/m/${workspace.slug}/data`, {
       headers: { "x-runtime-key": apiKey },
@@ -292,14 +244,14 @@ describe("runtime", () => {
 
   it("serves private workspaces with a valid runtime credential", async () => {
     const { user } = await createUser("private-ok");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "private-ok-ws",
       slug: `private-ok-${RUN_ID}`,
     });
     const { credential } = await rotateRuntimeCredential(user.id, workspace.id);
 
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/secret",
       body: { secret: true },
     });
@@ -314,14 +266,14 @@ describe("runtime", () => {
 
   it("does not require a credential for public workspaces even when sent", async () => {
     const { user } = await createUser("public-cred");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "public-cred-ws",
       slug: `public-cred-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, { path: "/open", body: { open: true } });
+    await createTestMock(workspace.id, { path: "/open", body: { open: true } });
 
     const response = await runtimeRequest(`/m/${workspace.slug}/open`, {
       headers: { "x-runtime-key": "fp_rt_irrelevant" },
@@ -332,19 +284,19 @@ describe("runtime", () => {
 
   it("applies the configured delay", async () => {
     const { user } = await createUser("delay");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "delay-ws",
       slug: `delay-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/slow",
       delayMs: 80,
       body: { slow: true },
     });
-    await createMock(workspace.id, { path: "/fast", body: { fast: true } });
+    await createTestMock(workspace.id, { path: "/fast", body: { fast: true } });
 
     const slowStart = performance.now();
     const slow = await runtimeRequest(`/m/${workspace.slug}/slow`);
@@ -360,18 +312,18 @@ describe("runtime", () => {
 
   it("serializes non-object JSON bodies and omits bodies for 204", async () => {
     const { user } = await createUser("body-shapes");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "body-shapes-ws",
       slug: `bodyshapes-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/string",
       body: "plain-string",
     });
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/empty",
       statusCode: 204,
       body: { ignored: true },
@@ -388,19 +340,19 @@ describe("runtime", () => {
 
   it("defaults content-type to application/json and respects custom headers", async () => {
     const { user } = await createUser("headers");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "headers-ws",
       slug: `headers-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/default",
       headers: {},
       body: { a: 1 },
     });
-    await createMock(workspace.id, {
+    await createTestMock(workspace.id, {
       path: "/custom",
       headers: { "content-type": "application/vnd.custom+json" },
       body: { a: 1 },
@@ -421,14 +373,14 @@ describe("runtime", () => {
 
   it("matches paths regardless of trailing slashes and ignores the query", async () => {
     const { user } = await createUser("normalization");
-    const workspace = await createWorkspace({
+    const workspace = await createTestWorkspace({
       userId: user.id,
       name: "norm-ws",
       slug: `norm-${RUN_ID}`,
       accessMode: "public",
     });
 
-    await createMock(workspace.id, { path: "/users", body: { ok: true } });
+    await createTestMock(workspace.id, { path: "/users", body: { ok: true } });
 
     const trailing = await runtimeRequest(`/m/${workspace.slug}/users/`);
     expect(trailing.status).toBe(200);

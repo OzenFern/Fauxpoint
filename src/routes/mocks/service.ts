@@ -2,8 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@db/index.ts";
 import { rethrowUniqueViolation } from "@db/errors.ts";
 import { mocks } from "@db/schema/mocks.ts";
-import { workspaces } from "@db/schema/workspaces.ts";
-import { workspaceNotFound } from "@/routes/workspaces/errors.ts";
+import { assertWorkspaceOwned } from "@/routes/workspaces/service.ts";
 import { mockNotFound, mockRouteConflict } from "@/routes/mocks/errors.ts";
 import type {
   CreateMockBody,
@@ -29,19 +28,6 @@ const toMockResponse = (row: MockRow): MockResponse => ({
 
 const byId = (workspaceId: string, mockId: string) =>
   and(eq(mocks.id, mockId), eq(mocks.workspaceId, workspaceId));
-
-const assertWorkspaceOwned = async (
-  userId: string,
-  workspaceId: string,
-): Promise<void> => {
-  const [workspace] = await db
-    .select({ id: workspaces.id })
-    .from(workspaces)
-    .where(and(eq(workspaces.id, workspaceId), eq(workspaces.userId, userId)))
-    .limit(1);
-
-  if (!workspace) throw workspaceNotFound();
-};
 
 export const createMock = async (
   userId: string,

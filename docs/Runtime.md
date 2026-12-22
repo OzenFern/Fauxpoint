@@ -91,6 +91,13 @@ The runtime returns the mock's configured values:
   string `"hi"` is sent as `"hi"` including quotes).
 - **Delay** — the configured `delayMs` is awaited before responding.
 
+## Request logs
+
+Every runtime request is recorded — served mocks, unmatched paths, and
+unauthorized private-workspace attempts — except requests for unknown
+workspace slugs. Owners inspect the history through
+`GET /api/v1/workspaces/:workspaceId/logs`; see [Logs](Logs.md).
+
 ## Errors
 
 Runtime errors use the same envelope as the management API:

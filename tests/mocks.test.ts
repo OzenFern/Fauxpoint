@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { Elysia } from "elysia";
 import type { TestHelpers } from "better-auth/plugins";
-import { db } from "@db/index.ts";
-import { workspaces } from "@db/schema/workspaces.ts";
 import { errorHandler } from "@/plugins/error-handler.ts";
 import mocks from "@/routes/mocks/index.ts";
 import {
@@ -11,6 +9,7 @@ import {
   createRunId,
   createTestAuth,
   createTestUser,
+  createTestWorkspace,
   getTestHelpers,
 } from "./helpers.ts";
 
@@ -37,19 +36,8 @@ afterAll(async () => {
 const createUser = (name: string) =>
   createTestUser(testAuth, test, RUN_ID, name);
 
-async function createWorkspace(userId: string, name: string) {
-  const [workspace] = await db
-    .insert(workspaces)
-    .values({
-      userId,
-      name,
-      slug: `${name}-${RUN_ID}`.slice(0, 48),
-    })
-    .returning();
-
-  if (!workspace) throw new Error("Failed to create test workspace");
-  return workspace;
-}
+const createWorkspace = (userId: string, name: string) =>
+  createTestWorkspace({ userId, name });
 
 const mocksPath = (workspaceId: string) => `/workspaces/${workspaceId}/mocks`;
 
