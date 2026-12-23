@@ -33,6 +33,11 @@ export function createAuth(additionalPlugins: BetterAuthPlugin[] = []) {
     emailAndPassword: {
       enabled: true,
     },
+    // Better Auth logs through its own console logger, not pino — honor the
+    // same LOG_LEVEL=silent convention (used by the k6 runner).
+    logger: {
+      disabled: process.env.LOG_LEVEL === "silent",
+    },
     rateLimit: {
       enabled: true,
       window: 10,

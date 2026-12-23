@@ -32,3 +32,7 @@ Notes:
   not leaked across users.
 - Rate limits also apply to `/api/auth/*` (Better Auth's own responses);
   see [Authentication](Authentication.md#common-failures).
+- Request bodies larger than `MAX_REQUEST_BODY_SIZE` (default 1 MiB) are
+  rejected by the HTTP server before routing with a bare
+  `413 Request Entity Too Large` — no JSON envelope, on every route including
+  `/m/*`.

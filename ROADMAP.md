@@ -454,7 +454,7 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 - [x] Verify ownership checks on every management resource.
 - [x] Verify API-key expiration, revocation, and per-key rate limiting.
 - [x] Add runtime rate limiting as a separate policy from management API key limits.
-- [ ] Apply request-body size limits.
+- [x] Apply request-body size limits.
 - [x] Review CORS configuration.
 - [x] Review response-header validation.
 - [x] Redact secrets from logs and errors.
@@ -462,7 +462,7 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 - [x] Review database constraints, indexes, and transactions.
 - [x] Review workspace deletion and child-resource cleanup behavior.
 - [x] Test migration behavior from a clean database.
-- [ ] Test graceful shutdown and resource cleanup.
+- [x] Test graceful shutdown and resource cleanup.
 - [x] Review production environment configuration.
 
 ### Testing
@@ -473,7 +473,7 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 - [x] Test runtime matching and access modes.
 - [x] Test API-key revocation and rate limits.
 - [x] Test database migration from an empty database.
-- [ ] Run load tests with k6.
+- [x] Run load tests with k6.
 - [x] Document any known limitations and test gaps.
 
 ### API documentation
@@ -496,7 +496,7 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 - [ ] Configure HTTPS and reverse proxy behavior.
 - [ ] Configure production logging and monitoring.
 - [x] Configure health checks.
-- [ ] Verify graceful shutdown.
+- [x] Verify graceful shutdown.
 - [ ] Run production smoke tests.
 - [ ] Document backup and recovery procedures.
 
@@ -508,7 +508,12 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 - Verified: the committed `openapi.json` includes the logs endpoints; `requests/getting-started.http` now exercises the runtime URL and log listing end to end.
 - Reviewed: no CORS plugin is installed — `/api/v1/*` emits no CORS headers (server-to-server API); Better Auth endpoints are restricted via `trustedOrigins`. Production env vars are defined in `.env.example` and documented in `docs/Self-Hosting.md`, but there is no startup validation of them yet.
 - Runtime rate limiting: `elysia-rate-limit` mounted only on the runtime instance (`src/plugins/rate-limit.ts`), keyed by workspace slug + client IP, 300 req/min default (`RUNTIME_RATE_LIMIT_MAX` env override). In-memory per instance — not shared across replicas. 429 responses use the standard error envelope; rate-limited requests are not written to `request_logs`.
-- Outstanding: request-body size limits, k6 load tests, graceful-shutdown verification (signal delivery could not be exercised from the Windows dev session — the handlers exist in `src/index.ts`), and all deployment-environment tasks (PostgreSQL backups, HTTPS/reverse proxy, monitoring, smoke tests, backup/recovery docs).
+- Docker: multi-stage `Dockerfile` (deps → AOT build → migrate → runtime) and `compose.yaml` `app`/`migrate` services verified end-to-end — `docker compose up -d --build` runs migrations then starts the app; `/health/live` and `/health/ready` return 200 in the container. `bun run dev` flow uses `docker compose up -d postgres` only.
+- Verified: `docker stop` (SIGTERM to PID 1) drains the server, closes the DB pool, flushes the pino-roll file stream, and exits 0 — "Shutdown initiated"/"Shutdown completed" confirmed in `logs/fauxpoint.*.log` on the `logs_data` volume.
+- Logs: file sink uses `pino-roll` (10 MB rotation, 3 files kept) writing `logs/fauxpoint.*.log`; compose persists them via the `logs_data` volume at `/app/logs`.
+- Request bodies: `maxRequestBodySize` passed to `app.listen` (`src/index.ts`), default 1 MiB, `MAX_REQUEST_BODY_SIZE` env override. Verified: >1 MiB POST returns `413` before routing (bare response, no error envelope — documented in `docs/Errors.md`).
+- k6: `tests/k6/` TypeScript suite (`config/options.ts`, `helpers/checks.ts`, `scenarios/{auth,health,mocks}.ts`, and smoke/load/stress/spike/soak entry points) runs against the local compose stack. Results vs the Dockerized app: smoke 55 req 0% fail p95 30ms; load 20 VUs/5m — 66.5k req @ ~158 rps, 0% fail, p95 12.7ms; stress to 200 VUs — 299k req @ ~900 rps, 0% fail, p95 213ms; spike 5→100→5 VUs — 50.6k req, 0% fail, p95 880ms with recovery; soak 10 VUs/20m — 20.5k req @ ~17 rps, 0.02% fail, p95 214ms, p99 538ms. Scripts self-provision a workspace + mocks and delete it in teardown. CI runs smoke only (`.github/workflows/ci.yml` job `k6-smoke`). Load+ profiles require `RUNTIME_RATE_LIMIT_MAX` raised locally (test-only; defaults unchanged).
+- Outstanding: deployment-environment tasks (PostgreSQL backups, HTTPS/reverse proxy, monitoring, backup/recovery docs).
 
 ---
 
@@ -550,11 +555,37 @@ src/
         └── model.ts
 
 tests/
-├── auth.test.ts
-├── workspaces.test.ts
-├── mocks.test.ts
-├── runtime.test.ts
-└── logs.test.ts
+├── integration/
+│   ├── helpers.ts
+│   ├── app.test.ts
+│   ├── auth.test.ts
+│   ├── db.test.ts
+│   ├── errors.test.ts
+│   ├── health.test.ts
+│   ├── logging.test.ts
+│   ├── logs.test.ts
+│   ├── mocks.test.ts
+│   ├── runtime.test.ts
+│   └── workspaces.test.ts
+├── unit/
+│   ├── mocks/
+│   │   └── validation.test.ts
+│   └── runtime/
+│       └── matcher.test.ts
+└── k6/
+    ├── config/
+    │   └── options.ts
+    ├── helpers/
+    │   └── checks.ts
+    ├── scenarios/
+    │   ├── auth.ts
+    │   ├── health.ts
+    │   └── mocks.ts
+    ├── smoke.ts
+    ├── load.ts
+    ├── stress.ts
+    ├── spike.ts
+    └── soak.ts
 
 drizzle/
 ```

@@ -172,7 +172,7 @@ Do not implement an entire milestone in one unreviewable change. Finish and test
 ## Logging and process lifecycle
 
 - Use the shared pino logger from `src/libs/logger.ts` (`logger`, `closeLogger`). Do not use `console.*` in application code.
-- The logger emits human-readable output on interactive terminals and JSON elsewhere; `logs/fauxpoint.log` always receives structured entries at `debug` level and below. The file is gitignored.
+- The logger emits human-readable output on interactive terminals and JSON elsewhere; `logs/fauxpoint.*.log` receives structured entries at `debug` level and below via `pino-roll` (10 MB rotation, 3 files kept). The files are gitignored. The file path is overridable with `LOG_FILE`, and `LOG_REQUESTS=0` disables the per-request access log.
 - Per-request logs are emitted automatically by the Elysia logger plugin in `src/app.ts`. Keep log payloads free of secrets; the logger already redacts common credential fields and does not log request bodies.
 - `src/index.ts` owns process lifecycle: it handles `SIGINT`, `SIGTERM`, `SIGHUP`, and `SIGBREAK`, drains the server with `app.stop()`, closes the database pool via `closeDatabase()`, flushes log streams via `closeLogger()`, and force-exits after a timeout. Do not install competing signal handlers or shutdown logic elsewhere.
 - Known platform limitation: `bun --watch` on Windows hard-exits the process immediately after dispatching a signal, so async cleanup cannot finish and buffered log writes are lost. The shutdown announcement is therefore written synchronously to fd 1; full graceful shutdown completes when running `bun src/index.ts` or `bun run start`.

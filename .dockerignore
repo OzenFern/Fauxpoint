@@ -1,0 +1,33 @@
+# Dependencies & build output — installed/built inside the image
+node_modules
+dist
+
+# VCS, IDE & repo meta
+.git
+.githooks
+.idea
+.vscode
+*.md
+
+# Environment & secrets — never bake into the image
+.env
+.env.*
+!.env.example
+http-client*.env.json
+
+# Runtime data, logs & test artifacts
+logs
+*.log
+coverage
+
+# Tests, docs & request collections — not needed in the image
+tests
+docs
+requests
+openapi.json
+scripts/openapi.ts
+
+# Docker files themselves
+Dockerfile
+.dockerignore
+compose.yaml
