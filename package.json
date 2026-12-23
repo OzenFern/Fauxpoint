@@ -1,6 +1,6 @@
 {
   "name": "fauxpoint",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,9 @@
     "db:push": "bunx --bun drizzle-kit push",
     "db:studio": "bunx --bun drizzle-kit studio",
     "openapi": "bun scripts/openapi.ts",
-    "k6": "bun run scripts/k6.ts"
+    "k6": "bun run scripts/k6.ts",
+    "release": "bun pm version --force -m \"chore: release v%s\"",
+    "postversion": "git push --follow-tags"
   },
   "dependencies": {
     "@better-auth/api-key": "^1.7.29",
