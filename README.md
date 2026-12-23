@@ -10,7 +10,18 @@ GET https://api.fauxpoint.dev/m/my-workspace/users/123
 
 API-first backend — no frontend in v1.0.
 
+**Production:** [fauxpoint-production.up.railway.app](https://fauxpoint-production.up.railway.app/) · [OpenAPI](https://fauxpoint-production.up.railway.app/openapi)
+
 ## Stack
+
+[![Bun](https://img.shields.io/badge/Bun-runtime-000000?logo=bun&logoColor=white)](https://bun.sh)
+[![TypeScript](https://img.shields.io/badge/TypeScript-language-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Elysia](https://img.shields.io/badge/Elysia-v2-9900FF)](https://elysiajs.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Drizzle ORM](https://img.shields.io/badge/Drizzle%20ORM-RC-0C6EF0)](https://orm.drizzle.team/)
+[![Better Auth](https://img.shields.io/badge/Better%20Auth-auth-000000)](https://www.better-auth.com/)
+[![Docker](https://img.shields.io/badge/Docker-containers-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Railway](https://img.shields.io/badge/Railway-deployed-0B0D0E)](https://railway.com/)
 
 Bun · TypeScript · Elysia · PostgreSQL · Drizzle ORM · Better Auth · Bun Test
 
