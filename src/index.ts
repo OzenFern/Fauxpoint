@@ -3,10 +3,13 @@ import { inAotBuild } from "elysia";
 import { writeSync } from "node:fs";
 import { closeLogger, logger } from "./libs/logger";
 import { closeDatabase } from "@db/index.ts";
+import { validateEnv } from "./env.ts";
 
 // `bun run build` imports this module through the AOT plugin to capture the
 // route table, so the process lifecycle only runs for real launches.
 if (!inAotBuild()) {
+  validateEnv();
+
   const port = Number(process.env.PORT ?? 3000);
   const hostname = process.env.HOSTNAME ?? "::";
   const bodySizeLimit = Number(process.env.MAX_REQUEST_BODY_SIZE);

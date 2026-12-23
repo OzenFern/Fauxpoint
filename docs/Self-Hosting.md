@@ -28,6 +28,10 @@ Copy `.env.example` to `.env` and fill in the values:
 The Docker runtime image sets `HOSTNAME=::`; `compose.yaml` overrides it to
 `0.0.0.0` for local port publishing.
 
+On startup, Fauxpoint validates the required variables and the format of
+optional tuning values. Missing or invalid configuration exits before the
+server starts listening and reports variable names only — never values.
+
 Never commit `.env` or real credentials.
 
 ## Run
@@ -60,6 +64,113 @@ rebuild (`--build`), and restart.
 
 Interactive API docs: `http://localhost:3000/openapi`. The committed spec can
 be regenerated with `bun run openapi` (see [API Reference](API-Reference.md)).
+
+## Railway deployment
+
+Railway builds the final `runtime` stage of the root `Dockerfile`. No
+`railway.json`/start-command override is required: the image listens on
+`$PORT` and binds `::` by default.
+
+### Service variables
+
+Set these on the Fauxpoint service, not on the Postgres service:
+
+```env
+POSTGRES_URL=${{Postgres.DATABASE_URL}}
+BETTER_AUTH_SECRET=<openssl rand -base64 32>
+BETTER_AUTH_URL=https://your-app.up.railway.app
+```
+
+Replace `Postgres` with the actual Railway Postgres service name. Use the
+private `DATABASE_URL` reference so the app reaches Postgres over Railway's
+private network; do not use `DATABASE_PUBLIC_URL` for the app. If you use a
+custom domain, set `BETTER_AUTH_URL` to that exact public origin.
+
+`HOSTNAME` does not need to be set — the runtime image defaults it to `::`.
+Railway injects `PORT`; leave it alone. `NODE_ENV=production` is already set
+by the image.
+
+### Migrations
+
+Set the service **Pre-deploy command** to:
+
+```bash
+bun run db:migrate
+```
+
+The runtime image contains `drizzle-kit`, `drizzle.config.ts`, the schema
+files referenced by that config, and the SQL/snapshot files under `drizzle/`.
+The command runs once per deployment before the new version receives traffic;
+if it fails, Railway keeps the previous deployment active.
+
+### HTTPS and proxying
+
+Railway's edge terminates TLS and proxies HTTP to the container, so Fauxpoint
+does not need its own reverse proxy or certificate handling. Keep
+`BETTER_AUTH_URL` on the public `https://` origin because Better Auth checks
+`Origin` on auth POSTs. `TRUSTED_ORIGINS` is only needed for additional
+browser origins; server-to-server clients do not need CORS configuration.
+
+The app reads client IPs from `x-forwarded-for` by default for rate limits.
+Set `TRUSTED_PROXIES` only if your deployment has a specific proxy IP/CIDR
+list that should be allowed to provide that header.
+
+### Health checks and monitoring
+
+Use the built-in health endpoints for Railway/monitoring checks:
+
+- `GET /health/live` — process liveness only; safe for liveness probes.
+- `GET /health/ready` — includes a PostgreSQL `SELECT 1`; returns `503` when
+  the database is unreachable, so prefer it for readiness/external monitors.
+
+For production, set `LOG_LEVEL=info` unless you need debug detail. Railway
+captures stdout/stderr for logs and metrics; the pino-roll files under
+`logs/` are primarily for local/Docker deployments and are not a substitute
+for Railway's log retention. Point an external monitor at `/health/ready` if
+you want alerting independent of Railway.
+
+### Backups and recovery
+
+Enable backups on the Railway **Postgres** service from its **Backups** tab:
+
+- Volume backup schedules (daily/weekly/monthly) for routine restore.
+- Point-in-time recovery (PITR) for restoring to a timestamp before a bad
+  migration or accidental data change.
+
+For an offsite or portable copy, create a logical dump from a machine that
+can reach the database (for example through Railway's public TCP proxy or a
+one-off Railway service):
+
+```bash
+pg_dump "$POSTGRES_URL" --format=custom --file="fauxpoint-$(date +%F).dump"
+```
+
+Restore into a fresh database with:
+
+```bash
+pg_restore --clean --if-exists --dbname="$POSTGRES_URL" "fauxpoint-YYYY-MM-DD.dump"
+```
+
+Prefer restoring into a new service first, verifying the data, then cutting
+over. Never test a restore against the only production copy.
+
+### Production smoke test
+
+After each deploy, run read-only smoke checks against the public URL:
+
+```bash
+BASE_URL=https://your-app.up.railway.app
+
+curl -fsS "$BASE_URL/health/live"
+curl -fsS "$BASE_URL/health/ready"
+curl -fsS "$BASE_URL/openapi/json" -o /dev/null
+
+# Management API requires an API key.
+curl -sS -o /dev/null -w '%{http_code}\n' "$BASE_URL/api/v1/workspaces"   # expect 401
+
+# Unknown runtime workspace.
+curl -sS "$BASE_URL/m/definitely-not-a-workspace/users"                  # expect 404 workspace_not_found
+```
 
 ## Database migrations
 

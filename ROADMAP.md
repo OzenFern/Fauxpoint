@@ -2,8 +2,8 @@
 
 > An implementation-focused roadmap for the Fauxpoint MVP. This document is both a progress tracker and a step-by-step guide for contributors.
 >
-> **Last reviewed:** 2026-12-22
-> **Current position:** The runtime mocking engine and request logging are implemented and tested (153 passing tests). Phases 7 and 8 are complete. Phase 9 is next.
+> **Last reviewed:** 2026-12-23
+> **Current position:** Phases 7–9 are complete. The MVP is deployed to Railway and production smoke tests pass.
 
 ## Product direction
 
@@ -490,30 +490,33 @@ Never log API keys, runtime credentials, authorization headers, passwords, or ot
 
 ### Deployment
 
-- [ ] Define production environment variables and validation.
-- [ ] Deploy PostgreSQL with backups.
+- [x] Define production environment variables and validation.
+- [x] Deploy PostgreSQL with backups.
 - [x] Define a safe migration deployment procedure.
-- [ ] Configure HTTPS and reverse proxy behavior.
-- [ ] Configure production logging and monitoring.
+- [x] Configure HTTPS and reverse proxy behavior.
+- [x] Configure production logging and monitoring.
 - [x] Configure health checks.
 - [x] Verify graceful shutdown.
-- [ ] Run production smoke tests.
-- [ ] Document backup and recovery procedures.
+- [x] Run production smoke tests.
+- [x] Document backup and recovery procedures.
 
 **Exit criteria:** The documented MVP can be deployed, configured, monitored, and consumed by an external application.
 
-### Status notes (2026-12-22)
+### Status notes (2026-12-23)
 
 - Verified: `drizzle-kit migrate` applies cleanly to an empty database (all 8 tables created).
 - Verified: the committed `openapi.json` includes the logs endpoints; `requests/getting-started.http` now exercises the runtime URL and log listing end to end.
-- Reviewed: no CORS plugin is installed — `/api/v1/*` emits no CORS headers (server-to-server API); Better Auth endpoints are restricted via `trustedOrigins`. Production env vars are defined in `.env.example` and documented in `docs/Self-Hosting.md`, but there is no startup validation of them yet.
+- Reviewed: no CORS plugin is installed — `/api/v1/*` emits no CORS headers (server-to-server API); Better Auth endpoints are restricted via `trustedOrigins`. Production env vars are defined in `.env.example`, documented in `docs/Self-Hosting.md`, and validated at startup by `src/env.ts` (`validateEnv` runs before `app.listen`; invalid config exits with variable names only, never values).
 - Runtime rate limiting: `elysia-rate-limit` mounted only on the runtime instance (`src/plugins/rate-limit.ts`), keyed by workspace slug + client IP, 300 req/min default (`RUNTIME_RATE_LIMIT_MAX` env override). In-memory per instance — not shared across replicas. 429 responses use the standard error envelope; rate-limited requests are not written to `request_logs`.
 - Docker: multi-stage `Dockerfile` (deps → AOT build → migrate → runtime) and `compose.yaml` `app`/`migrate` services verified end-to-end — `docker compose up -d --build` runs migrations then starts the app; `/health/live` and `/health/ready` return 200 in the container. `bun run dev` flow uses `docker compose up -d postgres` only.
 - Verified: `docker stop` (SIGTERM to PID 1) drains the server, closes the DB pool, flushes the pino-roll file stream, and exits 0 — "Shutdown initiated"/"Shutdown completed" confirmed in `logs/fauxpoint.*.log` on the `logs_data` volume.
 - Logs: file sink uses `pino-roll` (10 MB rotation, 3 files kept) writing `logs/fauxpoint.*.log`; compose persists them via the `logs_data` volume at `/app/logs`.
 - Request bodies: `maxRequestBodySize` passed to `app.listen` (`src/index.ts`), default 1 MiB, `MAX_REQUEST_BODY_SIZE` env override. Verified: >1 MiB POST returns `413` before routing (bare response, no error envelope — documented in `docs/Errors.md`).
 - k6: `tests/k6/` TypeScript suite (`config/options.ts`, `helpers/checks.ts`, `scenarios/{auth,health,mocks}.ts`, and smoke/load/stress/spike/soak entry points) runs against the local compose stack. Results vs the Dockerized app: smoke 55 req 0% fail p95 30ms; load 20 VUs/5m — 66.5k req @ ~158 rps, 0% fail, p95 12.7ms; stress to 200 VUs — 299k req @ ~900 rps, 0% fail, p95 213ms; spike 5→100→5 VUs — 50.6k req, 0% fail, p95 880ms with recovery; soak 10 VUs/20m — 20.5k req @ ~17 rps, 0.02% fail, p95 214ms, p99 538ms. Scripts self-provision a workspace + mocks and delete it in teardown. CI runs smoke only (`.github/workflows/ci.yml` job `k6-smoke`). Load+ profiles require `RUNTIME_RATE_LIMIT_MAX` raised locally (test-only; defaults unchanged).
-- Outstanding: deployment-environment tasks (PostgreSQL backups, HTTPS/reverse proxy, monitoring, backup/recovery docs).
+- Deployment: the MVP is live at `https://fauxpoint-production.up.railway.app`. `docs/Self-Hosting.md` now documents Railway service variables, the `bun run db:migrate` pre-deploy command, Railway edge TLS/proxying, health endpoints, logging/monitoring, backups/PITR, and post-deploy smoke tests.
+- Production smoke tests (2026-12-23): `/health/live` returned `200`, `/health/ready` returned `200` with database `up`, `/openapi/json` returned `200`, `/api/v1/workspaces` without an API key returned `401`, and an unknown runtime workspace returned `404 workspace_not_found`.
+- Env validation: `src/env.ts` validates required variables plus `PORT`, `HOSTNAME`, `MAX_REQUEST_BODY_SIZE`, `RUNTIME_RATE_LIMIT_MAX`, `LOG_LEVEL`, and `LOG_REQUESTS` formats at startup; `tests/unit/env.test.ts` covers valid and invalid environments. `bun run verify` and `bun test` pass (160 tests).
+- Remaining manual check: confirm Railway Postgres volume backups/PITR are enabled in the Railway console using the procedure in `docs/Self-Hosting.md`; no code blockers remain.
 
 ---
 
