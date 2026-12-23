@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Dependencies (full install: build needs devDependencies like drizzle-kit types,
-# and the migrate target runs `bun run db:migrate`).
+# Dependencies (full install: build needs devDependencies, and the migrate
+# target runs `bun run db:migrate`).
 FROM oven/bun:1.5 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
@@ -29,7 +29,9 @@ ENV NODE_ENV=production
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
 COPY --from=build /app/dist ./dist
+COPY drizzle.config.ts ./
 COPY drizzle ./drizzle
+COPY src/libs/db/schema ./src/libs/db/schema
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD bun -e "fetch('http://127.0.0.1:'+(process.env.PORT??'3000')+'/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
