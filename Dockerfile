@@ -26,6 +26,7 @@ ENV NODE_ENV=production
 FROM oven/bun:1.5 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+ENV HOSTNAME="::"
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
 COPY --from=build /app/dist ./dist

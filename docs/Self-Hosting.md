@@ -14,7 +14,7 @@ Copy `.env.example` to `.env` and fill in the values:
 | `POSTGRES_URL`           | yes      | PostgreSQL connection string                                              |
 | `BETTER_AUTH_SECRET`     | yes      | Session-signing secret — `openssl rand -base64 32`                        |
 | `BETTER_AUTH_URL`        | yes      | Public base URL; must match the `Origin` header on auth POSTs             |
-| `PORT` / `HOSTNAME`      | no       | Listen address (defaults `3000` / `0.0.0.0`)                              |
+| `PORT` / `HOSTNAME`      | no       | Listen address (defaults `3000` / `::`)                                   |
 | `APP_PORT`               | no       | Host port the app container publishes (compose only, default `3000`)      |
 | `TRUSTED_ORIGINS`        | no       | Extra browser origins allowed on `/api/auth/*` (comma-separated)          |
 | `IP_ADDRESS_HEADERS`     | no       | Header carrying the client IP for rate limits (default `x-forwarded-for`) |
@@ -24,6 +24,9 @@ Copy `.env.example` to `.env` and fill in the values:
 | `MAX_REQUEST_BODY_SIZE`  | no       | Max request body in bytes on all routes (default `1048576` = 1 MiB)       |
 | `LOG_FILE`               | no       | Log file path (default `./logs/fauxpoint.log`)                            |
 | `LOG_REQUESTS`           | no       | Set `0` to disable the per-request access log                             |
+
+The Docker runtime image sets `HOSTNAME=::`; `compose.yaml` overrides it to
+`0.0.0.0` for local port publishing.
 
 Never commit `.env` or real credentials.
 

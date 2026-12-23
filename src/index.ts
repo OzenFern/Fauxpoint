@@ -8,7 +8,7 @@ import { closeDatabase } from "@db/index.ts";
 // route table, so the process lifecycle only runs for real launches.
 if (!inAotBuild()) {
   const port = Number(process.env.PORT ?? 3000);
-  const hostname = process.env.HOSTNAME ?? "0.0.0.0";
+  const hostname = process.env.HOSTNAME ?? "::";
   const bodySizeLimit = Number(process.env.MAX_REQUEST_BODY_SIZE);
 
   app.listen({
