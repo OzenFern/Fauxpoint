@@ -18,8 +18,16 @@ Bun · TypeScript · Elysia · PostgreSQL · Drizzle ORM · Better Auth · Bun T
 
 ```bash
 bun install
-docker compose up -d
+cp .env.example .env   # fill in values
+docker compose up -d postgres   # local Postgres on POSTGRES_PORT (default 5433)
+bun run db:migrate
 bun run dev
+```
+
+Or run the whole stack in Docker (postgres + migrations + app):
+
+```bash
+docker compose up -d --build   # app on http://localhost:${APP_PORT:-3000}
 ```
 
 Server runs on http://localhost:3000 — interactive API docs at `/openapi`.

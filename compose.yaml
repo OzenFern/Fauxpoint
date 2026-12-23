@@ -18,5 +18,45 @@ services:
       retries: 5
       start_period: 10s
 
+  # Applies Drizzle migrations once, then exits. `app` waits for it to
+  # complete successfully, so `docker compose up -d` is self-migrating.
+  migrate:
+    build:
+      context: .
+      target: migrate
+    restart: "no"
+    container_name: fauxpoint-migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Inside the compose network Postgres is reachable by service name.
+      POSTGRES_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    command: bun run db:migrate
+
+  app:
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    container_name: fauxpoint-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file: .env
+    environment:
+      POSTGRES_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      # Persist rotated pino-roll log files across container rebuilds.
+      - logs_data:/app/logs
+
 volumes:
   postgres_data:
+  logs_data:

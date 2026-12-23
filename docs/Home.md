@@ -27,7 +27,8 @@ Backend-only MVP — no frontend, dashboard, or CLI.
 - Request logs have no automatic retention/expiry — they live until the
   workspace is deleted (see [Logs](Logs.md)).
 - Test coverage is unit/integration via `bun test`; there are no browser
-  end-to-end tests or load tests yet.
+  end-to-end tests. k6 load tests live in `tests/k6/` — see
+  [Self-Hosting](Self-Hosting.md#performance-tests-k6).
 
 ## Get started
 

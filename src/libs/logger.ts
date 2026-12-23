@@ -13,10 +13,20 @@ const consoleStream = process.stdout.isTTY
     })
   : pino.destination(1);
 
-// The log file keeps the full structured entries at debug level and below.
-const fileStream = pino.destination({
-  dest: "./logs/fauxpoint.log",
-  sync: false,
+// The log file keeps the full structured entries at debug level and below,
+// rotated at 10 MB with at most 3 files kept. LOG_FILE overrides the path
+// (used by the k6 runner to keep test-run logs out of the main files).
+const fileStream = pino.transport({
+  target: "pino-roll",
+  options: {
+    file: process.env.LOG_FILE ?? "./logs/fauxpoint.log",
+    size: "10m",
+    limit: {
+      count: 3,
+      removeOtherLogFiles: true,
+    },
+    mkdir: true,
+  },
 });
 
 export const logger = pino(
